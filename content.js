@@ -185,6 +185,35 @@ export const courseChapters = [
   },
 ];
 
+courseChapters.push({
+  id: "holds-and-regional-mechanics",
+  title: "درس ۳ · مکث های تنفسی و نواحی ریه",
+  lead: "مکث دمی و بازدمی جریان را در مدل به صفر می رسانند. مقایسه دو ناحیه ریه نشان می دهد چرا یک عدد کلی می تواند رفتار متفاوت نواحی را پنهان کند.",
+  sections: [
+    { heading: "دو مکث در مانیتور", table: { headers: ["مانور و نام انگلیسی", "مشاهده", "برداشت آموزشی"], rows: [
+      ["مکث دمی (Inspiratory Hold)", "در پایان دم، جریان برای مدت کوتاهی صفر می شود.", "فشار پلاتو (Plateau Pressure, Pplat) در بیمار بدون تلاش فعال، به فشار الاستیک نزدیک می شود."],
+      ["مکث بازدمی (Expiratory Hold)", "در پایان بازدم، جریان برای مدت کوتاهی صفر می شود.", "فشار مثبت انتهای بازدم کل (Total PEEP) با فشار تنظیمی مقایسه می شود؛ اختلاف آن ها فشار مثبت ذاتی پایان بازدم (Intrinsic PEEP یا Auto-PEEP) است."],
+    ] } },
+    { heading: "مدل دو بخشی ریه", paragraphs: [
+      "در این تمرین دو ناحیه موازی با کامپلاینس (Compliance) و مقاومت (Resistance) متفاوت داریم. ثابت زمانی (Time Constant) هر ناحیه حاصل تقریبی مقاومت ضرب در کامپلاینس همان ناحیه است. ناحیه کندتر دیرتر پر و خالی می شود.",
+      "در بیماری انسدادی مزمن ریه (Chronic Obstructive Pulmonary Disease, COPD)، مقاومت بازدمی بالاتر می تواند حبس هوا (Air Trapping) را در ناحیه کندتر بیشتر کند. در سندرم زجر تنفسی حاد (Acute Respiratory Distress Syndrome, ARDS)، تفاوت کامپلاینس نواحی توزیع حجم جاری (Tidal Volume, VT) را تغییر می دهد.",
+    ] },
+    { heading: "حدود تفسیر", bullets: [
+      "برای تفسیر مکث، تلاش تنفسی بیمار باید غایب یا قابل کنترل باشد. مکث کوتاه آموزشی جای اندازه گیری بالینی کنار تخت را نمی گیرد.",
+      "دو ناحیه ریه تقسیم آموزشی موج کلی دستگاه هستند. باز و بسته شدن دوره ای آلوئول ها، جریان بین نواحی و بازخورد دستگاه در این مدل محاسبه نمی شوند.",
+    ] },
+  ],
+  workedExample: { prompt: "در مثال فرضی، فشار مثبت انتهای بازدم تنظیمی (Set PEEP) برابر ۵ و فشار انتهای مکث بازدمی ۸ سانتی متر آب است.", steps: ["فشار مثبت ذاتی پایان بازدم (Auto-PEEP) = ۸ − ۵ = ۳ سانتی متر آب.", "نتیجه به شرایط مکث، آرام بودن بیمار و رفتار دستگاه وابسته است."] },
+  summary: ["مکث دمی و بازدمی باید همراه با رسیدن جریان به صفر روی موج دیده شوند.", "فشار پلاتو و فشار مثبت ذاتی پایان بازدم در این شبیه ساز، برآوردهای آموزشی اند.", "در مدل دو بخشی، مجموع حجم و جریان نواحی با موج کل دستگاه سازگار است."],
+  checkpoint: { prompt: "اگر فشار انتهای مکث بازدمی ۱۰ و فشار مثبت انتهای بازدم تنظیمی ۶ سانتی متر آب باشد، فشار مثبت ذاتی پایان بازدم چقدر است؟", answer: "۴ سانتی متر آب؛ ۱۰ منهای ۶. تفسیر بالینی به اعتبار مانور و تلاش بیمار بستگی دارد." },
+  glossary: [
+    {term:"Pplat — Plateau Pressure — فشار پلاتو",definition:"فشار نزدیک به حالت بدون جریان پس از مکث دمی مناسب."},
+    {term:"Auto-PEEP — Intrinsic Positive End-Expiratory Pressure — فشار مثبت ذاتی پایان بازدم",definition:"اختلاف فشار انتهای بازدم کل و فشار مثبت انتهای بازدم تنظیمی در شرایط مناسب."},
+    {term:"Time Constant — ثابت زمانی",definition:"تقریب حاصل ضرب مقاومت و کامپلاینس برای توصیف سرعت پر و خالی شدن یک ناحیه."},
+  ],
+  sources: [sources.mechanics, sources.harrison, sources.aarc],
+});
+
 export const modes = [
   {
     id: "VC",
@@ -763,6 +792,35 @@ const courseChaptersEn=[
  checkpoint:{prompt:"During volume control (VC), at equal tidal volume and flow, peak airway pressure (Ppeak) and plateau pressure (Pplat) both rise while their gap stays about the same. Which change is more likely?",answer:"Lower respiratory system compliance (Crs). The same volume requires a greater elastic pressure difference; lung, chest-wall and pleural causes are possible."},
  glossary:[{term:"Crs — Respiratory system compliance",definition:"Volume change per pressure change."},{term:"Raw — Airway resistance",definition:"Flow-related pressure drop through the airways."},{term:"Ppeak — Peak airway pressure",definition:"Highest airway pressure during inspiration."},{term:"Pplat — Plateau pressure",definition:"Pressure estimated during a zero-flow inspiratory hold under suitable conditions."},{term:"PEEP — Positive end-expiratory pressure",definition:"Baseline pressure at end expiration."}],sources:courseChapters[1].sources.map(sourceEn)},
 ];
+courseChaptersEn.push({
+  id: "holds-and-regional-mechanics",
+  title: "Lesson 3 · Respiratory holds and lung regions",
+  lead: "Inspiratory and expiratory holds bring modelled flow to zero. Comparing two lung regions shows why one global value can hide different regional behaviour.",
+  sections: [
+    { heading: "Two holds on the monitor", table: { headers: ["Maneuver", "Observation", "Teaching interpretation"], rows: [
+      ["Inspiratory hold", "At end inspiration, flow briefly reaches zero.", "Plateau pressure (Pplat) approaches elastic pressure when active patient effort is absent."],
+      ["Expiratory hold", "At end expiration, flow briefly reaches zero.", "Compare total positive end-expiratory pressure (Total PEEP) with set PEEP. The difference is intrinsic PEEP (Auto-PEEP)."],
+    ] } },
+    { heading: "Two-compartment lung model", paragraphs: [
+      "This exercise uses two parallel regions with different compliance and resistance. Each regional time constant is approximately resistance multiplied by compliance. The slower region fills and empties later.",
+      "In chronic obstructive pulmonary disease (COPD), higher expiratory resistance can increase air trapping in the slower region. In acute respiratory distress syndrome (ARDS), regional compliance differences alter tidal volume (VT) distribution.",
+    ] },
+    { heading: "Interpretation limits", bullets: [
+      "A valid hold interpretation requires absent or controlled patient effort. This short educational hold is not a bedside clinical measurement.",
+      "The two regions are an educational split of the global device waveform. Cyclic alveolar recruitment, interregional flow and ventilator feedback are not calculated here.",
+    ] },
+  ],
+  workedExample: { prompt: "In a fictional example, set positive end-expiratory pressure (PEEP) is 5 and pressure at the end of an expiratory hold is 8 cmH₂O.", steps: ["Intrinsic positive end-expiratory pressure (Auto-PEEP) = 8 − 5 = 3 cmH₂O.", "Interpretation depends on hold conditions, a passive patient and device behaviour."] },
+  summary: ["Inspiratory and expiratory holds should show zero flow on the waveform.", "Plateau and intrinsic PEEP in this simulator are educational estimates.", "In the two-compartment model, regional volumes and flows sum to the global waveform."],
+  checkpoint: { prompt: "If end-expiratory hold pressure is 10 and set PEEP is 6 cmH₂O, what is intrinsic PEEP?", answer: "4 cmH₂O, obtained from 10 minus 6. Clinical interpretation depends on a valid maneuver and patient effort." },
+  glossary: [
+    {term:"Pplat — Plateau pressure",definition:"Pressure approaching a zero-flow state after an appropriate inspiratory hold."},
+    {term:"Auto-PEEP — Intrinsic positive end-expiratory pressure",definition:"Difference between total end-expiratory pressure and set PEEP under suitable conditions."},
+    {term:"Time constant",definition:"Approximate product of resistance and compliance describing a region's filling and emptying rate."},
+  ],
+  sources: [sources.mechanics, sources.harrison, sources.aarc].map(sourceEn),
+});
+
 const scenarioEnglish = {
  normal:{title:"Baseline respiratory mechanics",subtitle:"Fictional patient without lung disease",summary:"This case is a reference. During constant inspiratory flow, compare peak and plateau pressure, then inspect expiratory flow.",clinic:"Vary resistance and compliance to compare flow-related pressure with the pressure needed to expand the respiratory system."},
  copd:{title:"COPD exacerbation",subtitle:"Expiratory obstruction and air trapping",summary:"In this emphysema-predominant example, airway resistance is high and exhalation is prolonged. Baseline bicarbonate is elevated to represent a history of chronic carbon dioxide retention.",clinic:"Check whether expiratory flow reaches zero before the next breath. Persistent end-expiratory flow can suggest air trapping and intrinsic PEEP."},

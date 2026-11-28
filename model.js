@@ -94,12 +94,15 @@ function muscularEffort(breath, phaseTime, inspiring) {
 function runPhase(breath, mechanics, inspiring, startVolume, startTime, samples) {
   const { compliance, inspiratoryResistance, expiratoryResistance, peep, tidalTarget } = mechanics;
   const duration = inspiring ? breath.inspiration : breath.cycle - breath.inspiration;
-  const count = Math.ceil(duration / SAMPLE_INTERVAL);
-  const step = duration / count;
+  const held = mechanics.holdKind === (inspiring ? "inspiratory" : "expiratory");
+  const holdDuration = held ? Math.min(0.5, duration * 0.35) : 0;
+  const activeDuration = duration - holdDuration;
+  const count = Math.ceil(activeDuration / SAMPLE_INTERVAL);
+  const step = activeDuration / count;
   const inspiratoryDecay = Math.exp(-step / (compliance * inspiratoryResistance));
   const expiratoryDecay = Math.exp(-step / (compliance * expiratoryResistance));
   const constantFlow = inspiring && breath.volumeControlled
-    ? tidalTarget / breath.inspiration
+    ? tidalTarget / activeDuration
     : null;
   const resistivePressure = (constantFlow ?? 0) * inspiratoryResistance;
   const deliveredPressure = inspiring ? peep + breath.pressure : peep;
@@ -144,13 +147,28 @@ function runPhase(breath, mechanics, inspiring, startVolume, startTime, samples)
       const edgeVolume = volume - constantFlow * switchOffset;
       const alveolarPressure = peep + edgeVolume / compliance;
       samples.push({
-        time: startTime + duration - switchOffset,
+        time: startTime + activeDuration - switchOffset,
         pressure: alveolarPressure + resistivePressure,
         flow: constantFlow * 60,
         volume: edgeVolume * 1000,
         alveolarPressure,
       });
     }
+  }
+  if (held) {
+    const pressure = peep + volume / compliance;
+    const holdCount = Math.ceil(holdDuration / SAMPLE_INTERVAL);
+    const holdStep = holdDuration / holdCount;
+    for (let i = 0; i < holdCount; i++) {
+      samples?.push({
+        time: startTime + activeDuration + i * holdStep,
+        pressure,
+        flow: 0,
+        volume: volume * 1000,
+        alveolarPressure: pressure,
+      });
+    }
+    return { volume, inhaled, peak, holdPressure: pressure, holdStart: startTime + activeDuration, holdEnd: startTime + duration };
   }
   return { volume, inhaled, peak };
 }
@@ -164,6 +182,7 @@ function runPattern(pattern, mechanics, startVolume, samples) {
   let intrinsicPeep = 0;
   let expiratoryTime = 0;
   let breaths = 0;
+  let hold = null;
 
   for (const breath of pattern) {
     const inspiration = runPhase(breath, mechanics, true, volume, time, samples);
@@ -176,6 +195,11 @@ function runPattern(pattern, mechanics, startVolume, samples) {
       samples,
     );
     const breathVolume = inspiration.inhaled + expiration.inhaled;
+    const measured = mechanics.holdKind === "inspiratory" ? inspiration : expiration;
+    if (measured.holdPressure !== undefined && hold === null) {
+      hold = { type: mechanics.holdKind, available: true, pressure: measured.holdPressure,
+        duration: measured.holdEnd - measured.holdStart, start: measured.holdStart, end: measured.holdEnd };
+    }
     inhaled += breathVolume;
     peak = Math.max(peak, inspiration.peak, expiration.peak);
     expiratoryTime += breath.cycle;
@@ -193,13 +217,16 @@ function runPattern(pattern, mechanics, startVolume, samples) {
     volume = expiration.volume;
   }
 
-  return { time, volume, inhaled, peak, plateau, intrinsicPeep, expiratoryTime, breaths };
+  return { time, volume, inhaled, peak, plateau, intrinsicPeep, expiratoryTime, breaths, hold };
 }
 
 function settledVolume(pattern, mechanics) {
   const { compliance, inspiratoryResistance, expiratoryResistance } = mechanics;
   const pressureDrivenTime = pattern.reduce(
-    (total, breath) => total + breath.cycle - (breath.volumeControlled ? breath.inspiration : 0),
+    (total, breath) => total + breath.cycle - (breath.volumeControlled ? breath.inspiration : 0)
+      - (mechanics.holdKind && !(breath.volumeControlled && mechanics.holdKind === "inspiratory")
+        ? Math.min(0.5, (mechanics.holdKind === "inspiratory" ? breath.inspiration : breath.cycle - breath.inspiration) * 0.35)
+        : 0),
     0,
   );
   const slowestResistance = Math.max(inspiratoryResistance, expiratoryResistance);
@@ -231,6 +258,78 @@ function traceSamples(cycleSamples, cycleDuration) {
   }
   samples.push({ ...cycleSamples[0], time: repeats * cycleDuration });
   return samples;
+}
+
+function regionalMechanics(scenario, compliance, resistance) {
+  const profile = scenario.id === "copd"
+    ? { fastComplianceShare: 0.45, fastResistanceFactor: 0.65, slowResistanceFactor: 2.4 }
+    : scenario.id === "ards"
+      ? { fastComplianceShare: 0.7, fastResistanceFactor: 0.6, slowResistanceFactor: 3.2 }
+      : { fastComplianceShare: 0.5, fastResistanceFactor: 1, slowResistanceFactor: 1 };
+  const fastCompliance = compliance * profile.fastComplianceShare;
+  const slowCompliance = compliance - fastCompliance;
+  const fastResistance = resistance * profile.fastResistanceFactor;
+  const slowResistance = resistance * profile.slowResistanceFactor;
+  return [
+    { id: "fast", compliance: fastCompliance * 1000, resistance: fastResistance, timeConstant: fastCompliance * fastResistance },
+    { id: "slow", compliance: slowCompliance * 1000, resistance: slowResistance, timeConstant: slowCompliance * slowResistance },
+  ];
+}
+
+function regionalTrace(samples, cycleSamples, units, cycleDuration) {
+  const cycleCount = cycleSamples.length;
+  const firstVolume = cycleSamples[0].volume;
+  const complianceShare = units[0].compliance / (units[0].compliance + units[1].compliance);
+  const conductanceShare = (1 / units[0].resistance) / (1 / units[0].resistance + 1 / units[1].resistance);
+  let fastVolume = firstVolume * complianceShare;
+  let regionalCycle = [];
+
+  // Iterate the same periodic waveform until the regional end-expiratory split settles.
+  for (let cycle = 0; cycle < 40; cycle++) {
+    regionalCycle = [];
+    let inspiringTime = 0;
+    for (let index = 0; index < cycleCount; index++) {
+      const current = cycleSamples[index];
+      const next = cycleSamples[index + 1] ?? { volume: firstVolume, time: cycleDuration };
+      const step = Math.max(0, next.time - current.time);
+      const totalVolume = current.volume;
+      const slowVolume = totalVolume - fastVolume;
+      const volumeChange = next.volume - totalVolume;
+      if (current.flow > 0.75) inspiringTime += step;
+      else inspiringTime = 0;
+      const fillingShare = complianceShare + (conductanceShare - complianceShare)
+        * Math.exp(-inspiringTime / Math.max(0.02, units[1].timeConstant));
+      const fastEmptying = fastVolume / Math.max(0.001, units[0].timeConstant);
+      const slowEmptying = slowVolume / Math.max(0.001, units[1].timeConstant);
+      const emptyingShare = fastEmptying + slowEmptying > 0
+        ? fastEmptying / (fastEmptying + slowEmptying)
+        : complianceShare;
+      const flowShare = volumeChange >= 0 ? fillingShare : emptyingShare;
+      regionalCycle.push({
+        fastVolume,
+        slowVolume,
+        fastFlow: current.flow * flowShare,
+        slowFlow: current.flow * (1 - flowShare),
+      });
+      fastVolume = Math.max(0, Math.min(next.volume, fastVolume + volumeChange * flowShare));
+    }
+    if (Math.abs(fastVolume - regionalCycle[0].fastVolume) < 0.001) break;
+  }
+
+  const regionalSamples = samples.map((sample, index) => ({
+    time: sample.time,
+    ...regionalCycle[index % cycleCount],
+  }));
+  const unitSummaries = units.map((unit, unitIndex) => {
+    const key = unitIndex === 0 ? "fastVolume" : "slowVolume";
+    const volumes = regionalCycle.map(sample => sample[key]);
+    return {
+      ...unit,
+      tidalVolume: Math.max(...volumes) - Math.min(...volumes),
+      endExpiratoryVolume: regionalCycle[0][key],
+    };
+  });
+  return { units: unitSummaries, samples: regionalSamples };
 }
 
 function oxygenSaturation(pressure) {
@@ -295,15 +394,16 @@ function estimateGas(scenario, minuteVentilation, fio2, peep) {
 
 function simulateBlockedAirway(scenario, airway, fio2, peep) {
   const intervals = Math.ceil(TRACE_DURATION / SAMPLE_INTERVAL);
+  const samples = Array.from({ length: intervals + 1 }, (_, index) => ({
+    time: TRACE_DURATION * index / intervals,
+    pressure: null,
+    flow: 0,
+    volume: 0,
+    alveolarPressure: null,
+  }));
   return {
     airway,
-    samples: Array.from({ length: intervals + 1 }, (_, index) => ({
-      time: TRACE_DURATION * index / intervals,
-      pressure: null,
-      flow: 0,
-      volume: 0,
-      alveolarPressure: null,
-    })),
+    samples,
     metrics: {
       peak: null,
       plateau: null,
@@ -314,11 +414,17 @@ function simulateBlockedAirway(scenario, airway, fio2, peep) {
       expiratoryTime: null,
     },
     gas: estimateGas(scenario, 0, fio2, peep),
+    hold: { type: "none", available: false, pressure: null, duration: 0, start: null, end: null, reason: "blocked" },
+    regional: {
+      units: ["fast", "slow"].map(id => ({ id, compliance: null, resistance: null, timeConstant: null, tidalVolume: 0, endExpiratoryVolume: 0 })),
+      samples: samples.map(sample => ({ time: sample.time, fastVolume: 0, slowVolume: 0, fastFlow: 0, slowFlow: 0 })),
+    },
   };
 }
 
 /**
- * Educational, steady-periodic, single-compartment respiratory mechanics.
+ * Educational, steady-periodic respiratory mechanics with a conservative
+ * two-region distribution of the aggregate volume waveform.
  * Respiratory-system compliance and effective resistance in each direction
  * are constant. An artificial airway obstruction adds a series resistance
  * from a 0–100 exercise severity scale without defining a lumen percentage.
@@ -335,7 +441,13 @@ function simulateBlockedAirway(scenario, airway, fio2, peep) {
  * variable patient effort, and feedback controllers are absent.
  *
  * Peak and intrinsic PEEP are cycle maxima. Plateau is a static estimate from
- * passive mandatory breaths, not a hold measurement. Rate, VT and average
+ * passive mandatory breaths. Optional inspiratory and expiratory holds close
+ * the airway for a short interval in a passive mandatory breath, return a
+ * separate pressure measurement, and preserve the scheduled cycle duration.
+ * Regional compliance and resistance split the aggregate waveform into fast
+ * and slow units while conserving its volume and flow. They illustrate
+ * heterogeneity, without solving airway pressure coupling or pendelluft.
+ * Rate, VT and average
  * expiratory time reflect breaths with inspired flow. Gas values approximate steady
  * state with fixed bicarbonate, fixed hemoglobin and oxygen affinity, sea-level
  * pressure, and steady-state oxygen content mixing. Alveolar oxygen is in mmHg,
@@ -360,12 +472,15 @@ export function simulate(scenario = {}, settings = {}) {
   const drivingPressure = bounded(settings.inspPressure, 14, 0, 45);
   const support = bounded(settings.pressureSupport, 8, 0, 30);
   const pattern = breathPattern(settings.mode ?? "VC", cycle, inspiration, drivingPressure, support, effort);
+  const requestedHold = ["inspiratory", "expiratory"].includes(settings.hold) ? settings.hold : "none";
+  const holdAvailable = requestedHold !== "none" && pattern.every(breath => !breath.spontaneous && breath.effort === 0);
   const mechanics = {
     compliance,
     inspiratoryResistance: airway.totalInspiratoryResistance,
     expiratoryResistance: airway.totalExpiratoryResistance,
     peep,
     tidalTarget,
+    holdKind: holdAvailable ? requestedHold : null,
   };
   const settledStart = settledVolume(pattern, mechanics);
   const cycleSamples = [];
@@ -380,10 +495,24 @@ export function simulate(scenario = {}, settings = {}) {
     breathsPerMinute: settled.breaths * 60 / settled.time,
     expiratoryTime: settled.breaths === 0 ? null : settled.expiratoryTime / settled.breaths,
   };
+  if (settled.hold?.type === "inspiratory") metrics.holdPlateau = settled.hold.pressure;
+  if (settled.hold?.type === "expiratory") metrics.holdIntrinsicPeep = Math.max(0, settled.hold.pressure - peep);
+  const samples = traceSamples(cycleSamples, settled.time);
+  const units = regionalMechanics(scenario, compliance, resistance);
   return {
     airway,
-    samples: traceSamples(cycleSamples, settled.time),
+    samples,
     metrics,
     gas: estimateGas(scenario, minuteVentilation, fio2, peep),
+    hold: settled.hold ?? {
+      type: requestedHold,
+      available: false,
+      pressure: null,
+      duration: 0,
+      start: null,
+      end: null,
+      reason: requestedHold === "none" ? "not-requested" : "spontaneous-effort",
+    },
+    regional: regionalTrace(samples, cycleSamples, units, settled.time),
   };
 }

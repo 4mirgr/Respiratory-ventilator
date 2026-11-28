@@ -326,6 +326,73 @@ body:has(#simulator-view:not([hidden])) main {
 .physiology-note { padding: 8px 11px; color: #b5c8d8; font-size: .77rem; }
 .device-physiology .panel-header { min-height: 46px; padding-block: 6px; }
 
+.hold-status {
+  flex: none;
+  padding: 2px 5px;
+  border: 1px solid #699f9c;
+  border-radius: 5px;
+  color: #a9fff3;
+  background: #174347;
+  font-size: .67rem;
+  white-space: nowrap;
+}
+.hold-panel, .regional-panel { color: #dce9f0; font-size: .82rem; line-height: 1.5; }
+.hold-panel > p, .regional-panel > p { color: #aec7d4; }
+.hold-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-block: 12px; }
+.hold-actions button { min-height: 32px; padding: 5px 9px; }
+.hold-actions button[aria-pressed="true"] {
+  border-color: #70dcd0;
+  color: #bafff4;
+  background: #22545a;
+  box-shadow: inset 0 0 0 1px #70dcd044;
+}
+.hold-reading {
+  min-height: 38px;
+  margin-block: 7px;
+  padding: 7px 10px;
+  border: 1px solid #345362;
+  border-radius: 7px;
+  background: #102932;
+  color: #a9fff3 !important;
+  font: 700 .79rem/1.55 ui-sans-serif, sans-serif;
+}
+.region-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-block: 7px; }
+.region-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(5px, 1.4vw, 16px);
+  min-width: 0;
+  min-height: clamp(112px, 22dvh, 200px);
+  padding: 6px;
+  border: 1px solid #345369;
+  border-radius: 10px;
+  background: radial-gradient(ellipse at 50% 40%, #183544, #0a1a27 76%);
+}
+.region-card > div:last-child { min-width: 0; }
+.region-card h3 { margin: 0 0 5px; color: #bcf7f1; font-size: clamp(.71rem, 1.5vw, .94rem); }
+.region-card p { margin: 2px 0; color: #bdd0df; font-size: clamp(.66rem, 1.25vw, .82rem); white-space: nowrap; }
+.region-card strong { color: #f0fbfa; font: 700 1em ui-monospace, monospace; }
+.region-shape {
+  position: relative;
+  flex: 0 0 clamp(35px, 8vw, 88px);
+  height: clamp(66px, 17dvh, 140px);
+  overflow: hidden;
+  clip-path: polygon(58% 0, 83% 8%, 98% 30%, 92% 64%, 73% 94%, 30% 100%, 9% 76%, 3% 36%, 28% 9%);
+  background: #1c4652;
+  box-shadow: inset 0 0 22px #7afbe077;
+}
+.region-shape.slow { transform: scaleX(-1); }
+.region-fill {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--regional-fill, 8%);
+  background: linear-gradient(0deg, #187e89, #42c9c7 65%, #a7fff0);
+  box-shadow: 0 0 16px #5df8d2;
+  transition: height 80ms linear;
+}
+.regional-note { font-size: .76rem; }
+
 #airway-status {
   border: 1px solid #765445;
   border-radius: 5px;

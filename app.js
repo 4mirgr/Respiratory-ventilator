@@ -1,5 +1,5 @@
-import { airwayTraining as airwayTrainingFa, courseChapters as courseChaptersFa, lesson as lessonFa, scenarios as scenariosFa, conditions as conditionsFa, modes as modesFa, contentEn } from "./content.js?v=8-i18n";
-import { simulate } from "./model.js?v=4-airway";
+import { airwayTraining as airwayTrainingFa, courseChapters as courseChaptersFa, lesson as lessonFa, scenarios as scenariosFa, conditions as conditionsFa, modes as modesFa, contentEn } from "./content.js?v=10-regional-holds";
+import { simulate } from "./model.js?v=10-regional-holds";
 import { createWaveforms } from "./waveforms.js?v=4-airway";
 import { createOrganMotion } from "./organ-motion.js?v=4-airway";
 
@@ -11,7 +11,7 @@ const tx = (fa, en) => language === "en" ? en : fa;
 
 const defaults = {
   mode: "VC", rr: 14, vt: 450, peep: 5, fio2: 21, ie: 2, inspPressure: 12, pressureSupport: 8,
-  heartRate: null, airway: "clear", airwaySeverity: 50,
+  heartRate: null, airway: "clear", airwaySeverity: 50, hold: "none",
 };
 const settings = { ...defaults };
 const controlDefinitions = [
@@ -41,6 +41,7 @@ const breathIndicators = [find("#breath-phase"), find("#monitor-breath-phase")];
 const organMotion = createOrganMotion();
 const deviceTabs = [...document.querySelectorAll(".device-navigation button")];
 const pagers = new Map();
+let regionalMaximum = 1;
 let bicarbonate = null;
 let renderedScenario = null;
 
@@ -53,6 +54,7 @@ const chart = createWaveforms(sample => {
     }
   }
   organMotion.updateBreath(sample);
+  updateRegionalFrame(sample.regional);
 });
 
 function node(tag, text, className) {
@@ -188,15 +190,57 @@ function updateControls(heartRate) {
   }
 }
 
+function updateRegionalFrame(sample) {
+  if (!sample) return;
+  for (const id of ["fast", "slow"]) {
+    const volume = Math.max(0, sample[id + "Volume"] ?? 0);
+    setText("#region-" + id + "-volume", format(volume));
+    find("#region-" + id + "-shape").style.setProperty("--regional-fill", Math.min(100, volume / regionalMaximum * 100) + "%");
+  }
+}
+
+function updateRegional(regional) {
+  if (!regional) return;
+  regionalMaximum = Math.max(1, ...regional.samples.flatMap(sample => [sample.fastVolume, sample.slowVolume]));
+  for (const unit of regional.units) setText("#region-" + unit.id + "-tau", format(unit.timeConstant, 2));
+}
+
+function updateHold(hold, metrics) {
+  const active = settings.hold !== "none";
+  const available = active && hold?.available;
+  const status = find("#hold-status");
+  status.hidden = !available;
+  status.textContent = settings.hold === "inspiratory" ? tx("مکث دمی", "Inspiratory hold") : tx("مکث بازدمی", "Expiratory hold");
+  for (const [id, type] of [["#hold-inspiratory", "inspiratory"], ["#hold-expiratory", "expiratory"]]) {
+    find(id).setAttribute("aria-pressed", String(settings.hold === type));
+  }
+  const reading = !active ? tx("یکی از مکث ها را انتخاب کن.", "Select a hold maneuver.")
+    : !hold?.available ? hold?.reason === "blocked"
+      ? tx("انسداد کامل لوله، اندازه گیری فشار مکث را ناممکن می کند.", "Complete tube blockage prevents a hold pressure reading.")
+      : tx("مکث فقط در نفس اجباری بدون تلاش خودبه خودی بیمار قابل اندازه گیری است.", "A hold reading requires a passive mandatory breath without spontaneous effort.")
+    : settings.hold === "inspiratory"
+      ? tx("فشار پلاتو در مکث دمی: ", "Inspiratory hold plateau pressure: ") + format(metrics.holdPlateau ?? hold.pressure, 1) + " cmH₂O"
+      : tx("فشار کل پایان بازدم: ", "Total end-expiratory pressure: ") + format(hold.pressure, 1) + " cmH₂O · " + tx("فشار مثبت ذاتی: ", "Intrinsic PEEP: ") + format(metrics.holdIntrinsicPeep, 1) + " cmH₂O";
+  setText("#hold-reading", reading);
+}
+
 function updateMonitor(metrics, scenario, mode) {
   setText("#monitor-mode", mode.short);
   setText("#monitor-case", scenario.title);
   find("#monitor-case").title = scenario.title;
   setText("#metric-peak", format(metrics.peak, 1));
-  setText("#metric-plateau", format(metrics.plateau, 1));
+  const measuredPlateau = Number.isFinite(metrics.holdPlateau);
+  setText("#metric-plateau", format(measuredPlateau ? metrics.holdPlateau : metrics.plateau, 1));
+  const plateauLabel = find("#metric-plateau-label");
+  plateauLabel.textContent = measuredPlateau ? "Pplat" : "Pplat*";
+  plateauLabel.title = measuredPlateau ? tx("فشار پلاتو در مکث دمی مدل", "Modeled inspiratory hold plateau pressure") : tx("برآورد فشار پلاتو", "Estimated plateau pressure");
   setText("#metric-vt", format(metrics.tidalVolume));
   setText("#metric-ve", format(metrics.minuteVentilation, 1));
-  setText("#metric-auto-peep", format(metrics.intrinsicPeep, 1));
+  const measuredIntrinsic = Number.isFinite(metrics.holdIntrinsicPeep);
+  setText("#metric-auto-peep", format(measuredIntrinsic ? metrics.holdIntrinsicPeep : metrics.intrinsicPeep, 1));
+  const peepLabel = find("#metric-auto-peep-label");
+  peepLabel.textContent = measuredIntrinsic ? "Auto-PEEP" : "Auto-PEEP*";
+  peepLabel.title = measuredIntrinsic ? tx("فشار مثبت ذاتی در مکث بازدمی مدل", "Modeled expiratory hold intrinsic PEEP") : tx("برآورد فشار مثبت ذاتی پایان بازدم", "Estimated intrinsic positive end-expiratory pressure");
   setText("#monitor-rr", format(metrics.breathsPerMinute, 1).replace(/\.0$/, ""));
   const seconds = Number.isFinite(metrics.expiratoryTime) ? format(metrics.expiratoryTime, 2) : "—";
   setText("#monitor-note", tx("زمان بازدم ", "Expiratory time ") + seconds + tx(" ثانیه · ", " s · ") + mode.watch);
@@ -293,7 +337,11 @@ function render() {
   const scenario = { ...base, ...base.effects?.[condition.id], ...mechanicsOverrides };
   if (bicarbonate !== null) scenario.hco3 = bicarbonate;
   const mode = modes.find(item => item.id === settings.mode) ?? modes[0];
-  const { samples, metrics, gas, airway } = simulate(scenario, settings);
+  const { samples, metrics, gas, airway, hold, regional } = simulate(scenario, settings);
+  if (regional?.samples.length === samples.length) {
+    for (let index = 0; index < samples.length; index++) samples[index].regional = regional.samples[index];
+  }
+  updateRegional(regional);
   const heartRate = settings.heartRate ?? (condition.id === "rapid-rhythm" ? 145 : 78);
 
   updateControls(heartRate);
@@ -310,6 +358,8 @@ function render() {
   updateMonitor(metrics, base, mode);
   updateLab(gas, scenario, condition, heartRate);
   renderAirway(airway);
+  updateHold(hold, metrics);
+  return hold;
 }
 
 function resetSettings() {
@@ -646,6 +696,17 @@ find("#control-hco3").addEventListener("input", event => {
   bicarbonate = Number(event.target.value);
   render();
 });
+for (const [id, type] of [["#hold-inspiratory", "inspiratory"], ["#hold-expiratory", "expiratory"]]) {
+  find(id).addEventListener("click", () => {
+    settings.hold = type;
+    const hold = render();
+    if (hold?.available) {
+      setPaused(false);
+      showDeviceTab(find("#device-monitor-tab"));
+    }
+  });
+}
+find("#hold-clear").addEventListener("click", () => { settings.hold = "none"; render(); });
 find("#reset-monitor").addEventListener("click", () => resetSettings());
 pauseButton.addEventListener("click", () => setPaused(!chart.paused));
 find("#tab-simulator").addEventListener("click", () => showView(false));

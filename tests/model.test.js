@@ -32,6 +32,62 @@ test("VC delivers the target volume and static pressure rises as compliance fall
   assert.ok(stiff.plateau - baseline.plateau > 8);
 });
 
+test("inspiratory hold preserves VC tidal volume and exposes a zero-flow plateau", () => {
+  const baseline = simulate(scenario, settings);
+  const result = simulate(scenario, { ...settings, hold: "inspiratory" });
+  assert.equal(result.hold.type, "inspiratory");
+  assert.equal(result.hold.available, true);
+  assert.ok(result.hold.duration > 0.3 && result.hold.duration <= 0.5);
+  assert.ok(Math.abs(result.metrics.tidalVolume - baseline.metrics.tidalVolume) < 1e-6);
+  assert.ok(Math.abs(result.metrics.holdPlateau - result.hold.pressure) < 1e-9);
+  assert.ok(result.metrics.peak > result.metrics.holdPlateau);
+  const holdSamples = result.samples.filter(sample => sample.time >= result.hold.start && sample.time < result.hold.end);
+  assert.ok(holdSamples.length > 10);
+  assert.ok(holdSamples.every(sample => sample.flow === 0
+    && Math.abs(sample.pressure - result.hold.pressure) < 1e-9));
+  assert.ok(result.samples.every((sample, index) => index === 0 || sample.time > result.samples[index - 1].time));
+});
+
+test("expiratory hold reports measured total PEEP and intrinsic PEEP", () => {
+  const obstructed = { ...scenario, compliance: 80, resistance: 25 };
+  const result = simulate(obstructed, { ...settings, rr: 25, hold: "expiratory" });
+  assert.equal(result.hold.available, true);
+  assert.ok(result.metrics.holdIntrinsicPeep > 0);
+  assert.ok(Math.abs(result.hold.pressure - settings.peep - result.metrics.holdIntrinsicPeep) < 1e-9);
+  const holdSamples = result.samples.filter(sample => sample.time >= result.hold.start && sample.time < result.hold.end);
+  assert.ok(holdSamples.length > 10);
+  assert.ok(holdSamples.every(sample => sample.flow === 0
+    && Math.abs(sample.pressure - result.hold.pressure) < 1e-9));
+});
+
+test("holds are unavailable when spontaneous effort prevents passive pressure measurement", () => {
+  for (const mode of ["CPAP", "BILEVEL", "SIMV"]) {
+    const result = simulate({ ...scenario, effort: 7 }, { ...settings, mode, hold: "inspiratory" });
+    assert.equal(result.hold.available, false);
+    assert.equal(result.hold.type, "inspiratory");
+    assert.equal(result.metrics.holdPlateau, undefined);
+  }
+});
+
+test("regional waveforms conserve aggregate flow and volume with distinct COPD and ARDS units", () => {
+  for (const id of ["normal", "copd", "ards"]) {
+    const result = simulate({ ...scenario, id }, settings);
+    assert.equal(result.regional.samples.length, result.samples.length);
+    assert.equal(result.regional.units.length, 2);
+    for (let index = 0; index < result.samples.length; index++) {
+      const global = result.samples[index];
+      const regional = result.regional.samples[index];
+      assert.equal(regional.time, global.time);
+      assert.ok(Math.abs(regional.fastVolume + regional.slowVolume - global.volume) < 0.01);
+      assert.ok(Math.abs(regional.fastFlow + regional.slowFlow - global.flow) < 1e-9);
+    }
+    const [fast, slow] = result.regional.units;
+    assert.ok(fast.timeConstant > 0 && slow.timeConstant > 0);
+    if (id === "normal") assert.ok(Math.abs(fast.tidalVolume - slow.tidalVolume) < 0.01);
+    else assert.ok(fast.timeConstant < slow.timeConstant && fast.tidalVolume > slow.tidalVolume);
+  }
+});
+
 test("higher resistance increases the peak-to-plateau gradient in VC", () => {
   const baseline = simulate(scenario, settings).metrics;
   const obstructed = simulate({ ...scenario, resistance: 24 }, settings).metrics;

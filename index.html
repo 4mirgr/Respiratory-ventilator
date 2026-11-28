@@ -12,8 +12,8 @@
   <link rel="manifest" href="./manifest.webmanifest?v=brand" data-en-href="./manifest.en.webmanifest?v=brand">
   <link rel="stylesheet" href="./styles.css?v=5-lung">
   <link rel="stylesheet" href="./organ-motion.css?v=4-airway">
-  <link rel="stylesheet" href="./device.css?v=8-bilingual">
-  <script type="module" src="./app.js?v=9-mode-pages"></script>
+  <link rel="stylesheet" href="./device.css?v=10-regional-holds">
+  <script type="module" src="./app.js?v=10-regional-holds"></script>
 </head>
 <body>
   <header class="site-header">
@@ -47,6 +47,7 @@
               <h1 id="simulator-title" tabindex="-1" data-en="Training Ventilator">ونتیلاتور آموزشی</h1>
               <div class="device-patient">
                 <span id="monitor-mode" class="mono monitor-mode" dir="ltr">VC</span>
+                <span id="hold-status" class="hold-status" hidden></span>
                 <span id="monitor-case" data-en="Baseline Respiratory Mechanics">مکانیک پایهٔ تنفس</span>
                 <button id="airway-status" class="airway-status" type="button" hidden></button>
               </div>
@@ -91,10 +92,10 @@
               </div>
               <div class="monitor-metrics">
                 <div class="metric metric-pressure"><span dir="ltr">Ppeak</span><strong id="metric-peak" dir="ltr">—</strong><small dir="ltr">cmH₂O</small></div>
-                <div class="metric metric-pressure"><span dir="ltr" title="برآورد فشار پلاتو" data-en-title="Estimated plateau pressure">Pplat*</span><strong id="metric-plateau" dir="ltr">—</strong><small dir="ltr">cmH₂O</small></div>
+                <div class="metric metric-pressure"><span id="metric-plateau-label" dir="ltr" title="برآورد فشار پلاتو" data-en-title="Estimated plateau pressure">Pplat*</span><strong id="metric-plateau" dir="ltr">—</strong><small dir="ltr">cmH₂O</small></div>
                 <div class="metric metric-flow"><span dir="ltr">Vₜ</span><strong id="metric-vt" dir="ltr">—</strong><small dir="ltr">mL</small></div>
                 <div class="metric metric-flow"><span dir="ltr">V̇E</span><strong id="metric-ve" dir="ltr">—</strong><small dir="ltr">L/min</small></div>
-                <div class="metric metric-volume"><span dir="ltr" title="برآورد فشار مثبت ذاتی پایان بازدم" data-en-title="Estimated intrinsic positive end-expiratory pressure">Auto-PEEP*</span><strong id="metric-auto-peep" dir="ltr">—</strong><small dir="ltr">cmH₂O</small></div>
+                <div class="metric metric-volume"><span id="metric-auto-peep-label" dir="ltr" title="برآورد فشار مثبت ذاتی پایان بازدم" data-en-title="Estimated intrinsic positive end-expiratory pressure">Auto-PEEP*</span><strong id="metric-auto-peep" dir="ltr">—</strong><small dir="ltr">cmH₂O</small></div>
                 <div class="metric metric-oxygen"><span dir="ltr">SpO₂</span><strong id="monitor-spo2" dir="ltr">—</strong><small dir="ltr">%</small></div>
               </div>
             </div>
@@ -123,6 +124,17 @@
                 <p id="condition-description"></p>
                 <div id="mechanic-controls" class="controls" aria-label="مکانیک بیمار" data-en-aria-label="Patient mechanics"></div>
                 <p id="mechanics-override-note" class="estimate-note" hidden data-en="Manual mechanics values remain fixed when comparing associated conditions.">مقادیر دستی مکانیک در مقایسهٔ شرایط همراه ثابت می‌مانند.</p>
+              </section>
+              <section data-panel-page="holds" data-page-title="مکث های تنفسی" data-en-page-title="Respiratory holds" class="hold-panel" hidden>
+                <h2 data-en="Airway pressure holds">مکث های فشار راه هوایی</h2>
+                <p data-en="Choose a maneuver, then read the zero-flow segment on the pressure, flow and volume waveforms.">یک مانور را انتخاب کن و بخش جریان صفر را روی منحنی های فشار، جریان و حجم ببین.</p>
+                <div class="hold-actions">
+                  <button id="hold-inspiratory" type="button" class="secondary-button" aria-pressed="false" data-en="Inspiratory hold">مکث دمی</button>
+                  <button id="hold-expiratory" type="button" class="secondary-button" aria-pressed="false" data-en="Expiratory hold">مکث بازدمی</button>
+                  <button id="hold-clear" type="button" class="text-button" data-en="Release hold">پایان مکث</button>
+                </div>
+                <p id="hold-reading" role="status" class="hold-reading"></p>
+                <p data-en="The maneuver pauses modeled airway flow; measured values remain educational estimates.">مانور، جریان راه هوایی مدل را متوقف می کند. مقادیر نشان داده شده برآورد آموزشی اند.</p>
               </section>
               <section data-panel-page="case" data-page-title="خلاصهٔ کیس" data-en-page-title="Case summary" class="case-context" hidden>
                 <h2 id="case-title"></h2>
@@ -232,6 +244,20 @@
                   </dl>
                   <p data-en="Oxygen moves from the alveolus into blood, while carbon dioxide moves from blood into the alveolus.">اکسیژن از آلوئول به خون می‌رود و دی‌اکسیدکربن از خون به آلوئول برمی‌گردد.</p>
                 </div>
+              </section>
+              <section data-panel-page="regional" data-page-title="دو ناحیه ریه" data-en-page-title="Two lung regions" class="regional-panel" hidden>
+                <h2 data-en="Different filling and emptying speeds">سرعت متفاوت پر و خالی شدن</h2>
+                <div class="region-grid">
+                  <div class="region-card">
+                    <div id="region-fast-shape" class="region-shape"><div class="region-fill"></div></div>
+                    <div><h3 data-en="Faster region">ناحیه سریع تر</h3><p><span data-en="Volume">حجم</span> <strong id="region-fast-volume" dir="ltr">—</strong> mL</p><p>τ <strong id="region-fast-tau" dir="ltr">—</strong> s</p></div>
+                  </div>
+                  <div class="region-card">
+                    <div id="region-slow-shape" class="region-shape slow"><div class="region-fill"></div></div>
+                    <div><h3 data-en="Slower region">ناحیه کندتر</h3><p><span data-en="Volume">حجم</span> <strong id="region-slow-volume" dir="ltr">—</strong> mL</p><p>τ <strong id="region-slow-tau" dir="ltr">—</strong> s</p></div>
+                  </div>
+                </div>
+                <p class="regional-note" data-en="Time constant (τ) = compliance × resistance. A slower region can retain air when expiration is short. This is an educational split of the total waveform; regional pressure coupling is not modeled.">ثابت زمانی (τ) = کامپلاینس × مقاومت. ناحیه کندتر با بازدم کوتاه می تواند هوا را نگه دارد. این تقسیم آموزشی موج کل است؛ برهم کنش فشار میان نواحی مدل نشده است.</p>
               </section>
               <section data-panel-page="chemistry" data-page-title="بافر بیکربنات" data-en-page-title="Bicarbonate buffer" class="chemistry" hidden>
                 <h2 data-en="Bicarbonate Buffer">بافر بیکربنات</h2>
