@@ -12,8 +12,8 @@
   <link rel="manifest" href="./manifest.webmanifest?v=brand" data-en-href="./manifest.en.webmanifest?v=brand">
   <link rel="stylesheet" href="./styles.css?v=5-lung">
   <link rel="stylesheet" href="./organ-motion.css?v=4-airway">
-  <link rel="stylesheet" href="./device.css?v=10-regional-holds">
-  <script type="module" src="./app.js?v=10-regional-holds"></script>
+  <link rel="stylesheet" href="./device.css?v=11-offline">
+  <script type="module" src="./app.js?v=11-offline"></script>
 </head>
 <body>
   <header class="site-header">
@@ -135,6 +135,12 @@
                 </div>
                 <p id="hold-reading" role="status" class="hold-reading"></p>
                 <p data-en="The maneuver pauses modeled airway flow; measured values remain educational estimates.">مانور، جریان راه هوایی مدل را متوقف می کند. مقادیر نشان داده شده برآورد آموزشی اند.</p>
+              </section>
+              <section data-panel-page="offline" data-page-title="دسترسی آفلاین" data-en-page-title="Offline access" class="hold-panel" hidden>
+                <h2 data-en="Offline access on this device">دسترسی آفلاین در این دستگاه</h2>
+                <p id="offline-status" role="status"></p>
+                <p data-en="A signed, time-limited lease is saved only after signing in online. Reconnect before its expiry to renew. Offline files are removed after sign-out or expiry.">پس از ورود آنلاین، مجوز امضاشده و مدت دار در همین دستگاه ذخیره می شود. برای تمدید پیش از پایان مهلت وصل شوید. پس از خروج یا پایان مهلت، فایل های آفلاین پاک می شوند.</p>
+                <button id="offline-clear" type="button" class="secondary-button" data-en="Remove offline files">حذف فایل های آفلاین</button>
               </section>
               <section data-panel-page="case" data-page-title="خلاصهٔ کیس" data-en-page-title="Case summary" class="case-context" hidden>
                 <h2 id="case-title"></h2>
@@ -299,5 +305,12 @@
     <noscript><p data-en="Enable JavaScript to run the simulator.">برای اجرای شبیه‌ساز، جاوااسکریپت مرورگر را فعال کن.</p></noscript>
   </main>
 
+  <div id="offline-lock" class="offline-lock" hidden role="alertdialog" aria-modal="true" aria-labelledby="offline-lock-title">
+    <div>
+      <h2 id="offline-lock-title" data-en="Offline access has ended">دسترسی آفلاین پایان یافته است</h2>
+      <p data-en="Reconnect and sign in to renew access to the simulator.">برای تمدید دسترسی به شبیه ساز، به اینترنت وصل شوید و با حساب خود وارد شوید.</p>
+      <a href="/pages/account.html?next=%2Frespiratory%2Fventilator%2F" data-en="Sign in">ورود به حساب</a>
+    </div>
+  </div>
 </body>
 </html>

@@ -2,6 +2,7 @@ import { airwayTraining as airwayTrainingFa, courseChapters as courseChaptersFa,
 import { simulate } from "./model.js?v=10-regional-holds";
 import { createWaveforms } from "./waveforms.js?v=4-airway";
 import { createOrganMotion } from "./organ-motion.js?v=4-airway";
+import { startOfflineAccess } from "./offline-access.js?v=1";
 
 const find = selector => document.querySelector(selector);
 const contentFa = { airwayTraining: airwayTrainingFa, courseChapters: courseChaptersFa, lesson: lessonFa, scenarios: scenariosFa, conditions: conditionsFa, modes: modesFa };
@@ -44,6 +45,24 @@ const pagers = new Map();
 let regionalMaximum = 1;
 let bicarbonate = null;
 let renderedScenario = null;
+let offlineState = { status: "not-ready" };
+let offlineController = null;
+
+function renderOfflineAccess() {
+  const expiry = offlineState.validUntil;
+  const active = offlineState.status === "ready" && Number.isSafeInteger(expiry) && Date.now() < expiry * 1000;
+  const date = active ? new Intl.DateTimeFormat(language === "en" ? "en-US" : "fa-IR", {
+    dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Tehran",
+  }).format(new Date(expiry * 1000)) : "";
+  const label = active ? tx("دسترسی کامل آفلاین تا ", "Full offline access until ") + date
+    : offlineState.status === "free" ? tx("این حساب فعلا دسترسی آفلاین کامل ندارد.", "This account does not currently have full offline access.")
+    : offlineState.status === "unsupported" ? tx("نصب آفلاین در این مرورگر پشتیبانی نمی شود.", "Offline installation is unsupported in this browser.")
+    : offlineState.status === "expired" ? tx("مهلت آفلاین پایان یافته است. برای تمدید وصل شوید.", "Offline access has expired. Reconnect to renew it.")
+    : tx("برای آماده شدن آفلاین، هنگام اتصال با حساب خود وارد شوید.", "Sign in online to prepare offline access.");
+  setText("#offline-status", label);
+  find("#offline-lock").hidden = !(offlineState.status === "expired" ||
+    (offlineState.status === "ready" && !active) || (!navigator.onLine && !active));
+}
 
 const chart = createWaveforms(sample => {
   const phase = sample.flow > 0.75 ? "inspiration" : sample.flow < -0.75 ? "expiration" : "low";
@@ -648,6 +667,7 @@ function switchLanguage(next) {
   setPaused(chart.paused);
   render();
   updateFullscreenLabel();
+  renderOfflineAccess();
 }
 
 function updateFullscreenLabel() {
@@ -738,3 +758,11 @@ if (document.fullscreenEnabled) {
   });
   document.addEventListener("fullscreenchange", updateFullscreenLabel);
 }
+
+find("#offline-clear").addEventListener("click", () => offlineController?.clear());
+window.addEventListener("offline", renderOfflineAccess);
+window.addEventListener("online", renderOfflineAccess);
+renderOfflineAccess();
+startOfflineAccess(state => { offlineState = state; renderOfflineAccess(); })
+  .then(controller => { offlineController = controller; })
+  .catch(() => { offlineState = { status: "not-ready" }; renderOfflineAccess(); });

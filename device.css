@@ -356,6 +356,19 @@ body:has(#simulator-view:not([hidden])) main {
   color: #a9fff3 !important;
   font: 700 .79rem/1.55 ui-sans-serif, sans-serif;
 }
+.offline-lock:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: #07131fee;
+  color: #e5f9f5;
+  text-align: center;
+}
+.offline-lock > div { max-width: 34rem; padding: 22px; border: 1px solid #3e8c91; border-radius: 14px; background: #102c39; }
+.offline-lock a { color: #8ef8ea; }
 .region-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-block: 7px; }
 .region-card {
   display: flex;
