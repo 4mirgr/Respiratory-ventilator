@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="./device.css?v=11-offline">
   <script type="module" src="./app.js?v=11-offline"></script>
 </head>
-<body>
+<body class="simulator-active">
   <header class="site-header">
     <div class="shell header-inner">
       <a class="brand" href="./" aria-label="ونتیلاتور، صفحهٔ اصلی" data-en-aria-label="Ventilator, home">
@@ -69,6 +69,7 @@
           <section id="device-monitor-view" class="device-view device-monitor" aria-labelledby="device-monitor-tab">
             <div class="monitor-layout">
               <div class="waveforms">
+                <p id="waveform-summary" class="visually-hidden" role="status" aria-live="polite"></p>
                 <figure class="wave wave-pressure">
                   <figcaption><strong data-en="Airway Pressure">فشار راه هوایی</strong><span dir="ltr" id="pressure-unit">cmH₂O</span><span id="pressure-unavailable" hidden data-en="Unavailable in complete blockage">در انسداد کامل برآورد نمی‌شود</span></figcaption>
                   <canvas id="pressure-chart" role="img" aria-label="نمودار زندهٔ فشار راه هوایی بر حسب زمان" data-en-aria-label="Live airway pressure versus time waveform"></canvas>
@@ -280,25 +281,30 @@
 
     <section id="lesson-view" class="paged-view" aria-labelledby="lesson-title" hidden>
       <header class="lesson-heading">
-        <h1 id="lesson-title" tabindex="-1" data-en="Lung Volumes and Capacities">حجم‌ها و ظرفیت‌های ریه</h1>
+        <div class="lesson-heading-copy">
+          <span class="lesson-eyebrow" data-en="Interactive learning studio">کارگاه یادگیری تعاملی</span>
+          <h1 id="lesson-title" tabindex="-1" data-en="Ventilator lessons and practice">درس و تمرین ونتیلاتور</h1>
+        </div>
         <div class="lesson-actions">
           <button id="download-handbook" type="button" class="secondary-button" data-en="Download handbook">دریافت جزوه</button>
           <button id="open-simulator" type="button" class="secondary-button" data-en="Back to monitor">بازگشت به مانیتور</button>
         </div>
       </header>
-      <div class="paged-pages">
-        <section data-panel-page="intro" data-page-title="شروع درس" data-en-page-title="Lesson start" class="lesson-panel">
-          <h2 data-en="Components of Total Lung Capacity">اجزای ظرفیت کل ریه</h2>
-          <p id="lesson-intro"></p>
-          <div class="volume-diagram" dir="ltr" role="img" aria-label="اجزای ظرفیت کل ریه، از پایین به بالا حجم باقیمانده، ذخیرهٔ بازدمی، حجم جاری و ذخیرهٔ دمی" data-en-aria-label="Components of total lung capacity, from bottom to top: residual volume, expiratory reserve volume, tidal volume and inspiratory reserve volume">
-            <div>IRV</div><div>Vₜ</div><div>ERV</div><div>RV</div>
-          </div>
+      <div class="lesson-workspace">
+        <nav class="lesson-switch" aria-label="بخش‌های درس و تمرین" data-en-aria-label="Lesson and practice sections">
+          <button id="lesson-reading-tab" type="button" aria-controls="lesson-reading" aria-pressed="true" data-en="Study material">درسنامه</button>
+          <button id="lesson-assessment-tab" type="button" aria-controls="lesson-assessment" aria-pressed="false" data-en="Self-assessment">خودآزمایی</button>
+        </nav>
+        <section id="lesson-reading" class="lesson-section" aria-labelledby="lesson-reading-title">
+          <div class="lesson-section-heading"><h2 id="lesson-reading-title" data-en="Read, explore, then practise">بخوان، باز کن، تمرین کن</h2><p data-en="Choose a chapter. Open a concept only when you need its explanation; worked examples and references stay with the lesson.">فصل را انتخاب کن؛ توضیح هر مفهوم را هنگام نیاز باز کن. مثال حل‌شده و منبع علمی کنار همان درس است.</p></div>
+          <div class="lesson-reading-grid"><nav id="lesson-chapter-nav" class="lesson-chapter-nav" aria-label="فصل‌ها" data-en-aria-label="Chapters"></nav><div id="lesson-reader" class="lesson-reader"></div></div>
         </section>
-        <section data-panel-page="quiz" data-page-title="خودآزمایی" data-en-page-title="Self-check" class="lesson-panel quiz" hidden>
-          <h2 data-en="Check your understanding">خودت را محک بزن</h2>
-          <p id="quiz-prompt"></p>
-          <div id="quiz-options"></div>
-          <p id="quiz-feedback" role="status" hidden></p>
+        <section id="lesson-assessment" class="lesson-section" aria-labelledby="assessment-title" hidden>
+          <div class="lesson-section-heading"><h2 id="assessment-title" data-en="Self-assessment and ventilator challenges">خودآزمایی و چالش تنظیم ونتیلاتور</h2><p data-en="All settings and patients below are fictional educational comparisons, not treatment instructions.">همه بیمارها و تنظیمات این بخش فرضی‌اند و برای مقایسه آموزشی ساخته شده‌اند، نه دستور درمان.</p></div>
+          <div class="assessment-grid">
+            <section class="assessment-card quiz" aria-labelledby="quiz-title"><span class="assessment-kicker" data-en="01 · Concepts">۰۱ · مفاهیم</span><h3 id="quiz-title" data-en="Check your understanding">مفهوم را بررسی کن</h3><p id="quiz-prompt"></p><div id="quiz-options"></div><p id="quiz-feedback" role="status" hidden></p></section>
+            <section class="assessment-card" aria-labelledby="practice-title"><span class="assessment-kicker" data-en="02 · Simulator">۰۲ · شبیه‌ساز</span><h3 id="practice-title" data-en="Set the ventilator as your answer">پاسخ را روی ونتیلاتور تنظیم کن</h3><div id="practice-list" class="practice-list"></div><div id="practice-active" class="practice-active" hidden><p id="practice-prompt"></p><div class="practice-actions"><button id="practice-open-monitor" type="button" class="secondary-button" data-en="Open ventilator">رفتن به ونتیلاتور</button><button id="practice-check" type="button" class="secondary-button" data-en="Check my settings">بررسی تنظیم من</button></div><p id="practice-feedback" role="status" hidden></p></div></section>
+          </div>
         </section>
       </div>
     </section>
@@ -307,7 +313,7 @@
 
   <div id="offline-lock" class="offline-lock" hidden role="alertdialog" aria-modal="true" aria-labelledby="offline-lock-title">
     <div>
-      <h2 id="offline-lock-title" data-en="Offline access has ended">دسترسی آفلاین پایان یافته است</h2>
+      <h2 id="offline-lock-title" tabindex="-1" data-en="Offline access has ended">دسترسی آفلاین پایان یافته است</h2>
       <p data-en="Reconnect and sign in to renew access to the simulator.">برای تمدید دسترسی به شبیه ساز، به اینترنت وصل شوید و با حساب خود وارد شوید.</p>
       <a href="/pages/account.html?next=%2Frespiratory%2Fventilator%2F" data-en="Sign in">ورود به حساب</a>
     </div>

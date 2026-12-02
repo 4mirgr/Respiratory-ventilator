@@ -6,19 +6,21 @@ const traces = [
 
 export function createWaveforms(onFrame) {
   const charts = traces.map(trace => ({ ...trace, canvas: document.querySelector(trace.selector) }));
-  const observer = new ResizeObserver(() => redraw());
+  const observer = typeof ResizeObserver === "function" ? new ResizeObserver(() => redraw()) : null;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let samples = [];
   let duration = 1;
   let phaseTime = 0;
   let previousFrame = null;
   let frameRequest = null;
+  let lastPaint = -Infinity;
   let paused = reducedMotion;
 
-  for (const chart of charts) observer.observe(chart.canvas);
+  if (observer) for (const chart of charts) observer.observe(chart.canvas);
+  else window.addEventListener("resize", redraw);
 
   function redraw() {
-    if (!samples.length) return;
+    if (!samples.length || document.hidden || document.querySelector("#simulator-view")?.hidden) return;
     for (const chart of charts) {
       if (!chart.canvas.clientWidth) continue;
       drawTrace(chart, samples, duration, phaseTime);
@@ -27,16 +29,27 @@ export function createWaveforms(onFrame) {
   }
 
   function tick(now) {
+    const simulatorVisible = !document.hidden && !document.querySelector("#simulator-view")?.hidden;
+    if (!simulatorVisible) {
+      previousFrame = null;
+      frameRequest = requestAnimationFrame(tick);
+      return;
+    }
     if (previousFrame !== null) phaseTime = (phaseTime + (now - previousFrame) / 1000) % duration;
     previousFrame = now;
-    redraw();
+    // Thirty paints per second keep the waveform legible while reducing canvas
+    // and DOM work on smaller devices. The phase still follows elapsed time.
+    if (now - lastPaint >= 1000 / 30) {
+      redraw();
+      lastPaint = now;
+    }
     frameRequest = requestAnimationFrame(tick);
   }
 
   return {
     replace(nextSamples) {
       samples = nextSamples;
-      duration = samples.at(-1)?.time || 1;
+      duration = samples[samples.length - 1]?.time || 1;
       for (const chart of charts) updateScale(chart, samples);
       phaseTime %= duration;
       redraw();

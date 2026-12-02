@@ -16,7 +16,8 @@ export function createOrganMotion() {
       part.setAttribute("aria-hidden", "true");
       return part;
     });
-    display.replaceChildren(...parts);
+    while (display.firstChild) display.removeChild(display.firstChild);
+    display.append(...parts);
     display.setAttribute("role", "img");
     if (!display.hasAttribute("aria-label")) {
       display.setAttribute("aria-label", "نمای متحرک آموزشی ریه‌ها، نای و قلب");

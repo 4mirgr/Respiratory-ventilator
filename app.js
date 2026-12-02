@@ -47,6 +47,7 @@ let bicarbonate = null;
 let renderedScenario = null;
 let offlineState = { status: "not-ready" };
 let offlineController = null;
+let practiceBaseline = null;
 
 function renderOfflineAccess() {
   const expiry = offlineState.validUntil;
@@ -60,8 +61,11 @@ function renderOfflineAccess() {
     : offlineState.status === "expired" ? tx("مهلت آفلاین پایان یافته است. برای تمدید وصل شوید.", "Offline access has expired. Reconnect to renew it.")
     : tx("برای آماده شدن آفلاین، هنگام اتصال با حساب خود وارد شوید.", "Sign in online to prepare offline access.");
   setText("#offline-status", label);
-  find("#offline-lock").hidden = !(offlineState.status === "expired" ||
+  const lock = find("#offline-lock");
+  const previouslyHidden = lock.hidden;
+  lock.hidden = !(offlineState.status === "expired" ||
     (offlineState.status === "ready" && !active) || (!navigator.onLine && !active));
+  if (previouslyHidden && !lock.hidden) find("#offline-lock-title").focus({ preventScroll: true });
 }
 
 const chart = createWaveforms(sample => {
@@ -83,6 +87,11 @@ function node(tag, text, className) {
   return element;
 }
 
+function replaceContents(element, ...children) {
+  while (element.firstChild) element.removeChild(element.firstChild);
+  element.append(...children);
+}
+
 function setText(selector, value) {
   find(selector).textContent = value;
 }
@@ -96,7 +105,7 @@ function makeSourceLink(source) {
 }
 
 function fillSelect(select, items, label) {
-  select.replaceChildren();
+  replaceContents(select);
   for (const item of items) select.add(new Option(label(item), item.id));
 }
 
@@ -130,7 +139,7 @@ function createPager(view) {
     select.setAttribute("aria-label", tx("انتخاب صفحه", "Select page"));
     const prior = select.value;
     available = pages.filter(page => !page.closest("[data-optional-pages][hidden]"));
-    select.replaceChildren(...available.map(page => new Option(page.dataset.pageTitle, page.dataset.panelPage)));
+    replaceContents(select, ...available.map(page => new Option(page.dataset.pageTitle, page.dataset.panelPage)));
     show(prior);
   }
 
@@ -161,6 +170,7 @@ function format(value, digits = 0) {
 function buildControls(definitions, selector, elements, values) {
   for (const config of definitions) {
     const wrapper = node("div", undefined, "setting");
+    wrapper.dataset.control = config.key;
     const input = node("input");
     input.type = "range";
     input.id = "control-" + config.key;
@@ -263,6 +273,11 @@ function updateMonitor(metrics, scenario, mode) {
   setText("#monitor-rr", format(metrics.breathsPerMinute, 1).replace(/\.0$/, ""));
   const seconds = Number.isFinite(metrics.expiratoryTime) ? format(metrics.expiratoryTime, 2) : "—";
   setText("#monitor-note", tx("زمان بازدم ", "Expiratory time ") + seconds + tx(" ثانیه · ", " s · ") + mode.watch);
+  setText("#waveform-summary", tx("خلاصه موج های مدل: فشار پیک ", "Model waveform summary: peak pressure ") + format(metrics.peak, 1) +
+    tx("، فشار پلاتو ", ", plateau pressure ") + format(metrics.plateau, 1) +
+    tx(" سانتی متر آب؛ حجم جاری ", " cmH₂O; tidal volume ") + format(metrics.tidalVolume) +
+    tx(" میلی لیتر؛ فشار مثبت ذاتی انتهای بازدم ", " mL; intrinsic end-expiratory pressure ") +
+    format(metrics.intrinsicPeep, 1) + " cmH₂O.");
 }
 
 function updateLab(gas, scenario, condition, heartRate) {
@@ -322,7 +337,7 @@ function renderScenario(scenario) {
     item.append(makeSourceLink(reference), node("p", reference.note));
     return item;
   });
-  find("#case-training-references").replaceChildren(...references);
+  replaceContents(find("#case-training-references"), ...references);
 }
 
 function renderAirway(airway) {
@@ -395,6 +410,7 @@ function resetMechanics() {
 }
 
 function showView(lessonVisible) {
+  document.body.classList.toggle("simulator-active", !lessonVisible);
   find("#simulator-view").hidden = lessonVisible;
   find("#lesson-view").hidden = !lessonVisible;
   find("#tab-simulator").classList.toggle("selected", !lessonVisible);
@@ -433,7 +449,43 @@ function appendSources(list, sources) {
   }
 }
 
-const coursePages = [];
+let lessonChapterIndex = 0;
+let lessonPane = "reading";
+let practiceIndex = 0;
+const practiceChallenges = [
+  {
+    scenario: "asthma", key: "ie", target: 4,
+    titleFa: "آسم شدید · فرصت بازدم", titleEn: "Severe asthma · expiratory time",
+    promptFa: "در بیمار فرضیِ آسم شدید، فقط نسبت دم به بازدم (Inspiratory-to-Expiratory Ratio, I:E) را از ۱:۲ به ۱:۴ تغییر بده. سپس جریان انتهای بازدم و فشار مثبت ذاتی انتهای بازدم (Intrinsic PEEP) را روی مانیتور مقایسه کن.",
+    promptEn: "In the fictional severe-asthma case, change only the inspiratory-to-expiratory ratio (I:E) from 1:2 to 1:4. Then compare end-expiratory flow and intrinsic positive end-expiratory pressure (PEEP) on the monitor.",
+    rationaleFa: "فرصت بازدم بیشتر می شود؛ در این مدل حبس هوا کمتر می شود. فشار پیک ممکن است با جریان دمی بالاتر افزایش یابد.",
+    rationaleEn: "Expiration has more time and modeled air trapping falls. Peak pressure can rise because inspiratory flow is higher.",
+  },
+  {
+    scenario: "post-op-atelectasis", key: "peep", target: 9,
+    titleFa: "آتلکتازی پس از عمل · فشار بازدم", titleEn: "Postoperative atelectasis · expiratory pressure",
+    promptFa: "در بیمار فرضیِ آتلکتازی، فقط فشار مثبت انتهای بازدم (Positive End-Expiratory Pressure, PEEP) را از ۵ به ۹ سانتی متر آب برسان. اثر مدل شده را بر اکسیژناسیون و فشار پلاتو بررسی کن.",
+    promptEn: "In the fictional atelectasis case, change only positive end-expiratory pressure (PEEP) from 5 to 9 cmH₂O. Inspect modeled oxygenation and plateau pressure.",
+    rationaleFa: "بخشی از شانت فرضی در این کیس به فشار پاسخ می دهد؛ این پاسخ برای همه بیماران قابل تعمیم نیست.",
+    rationaleEn: "Some fictional shunt in this case responds to pressure; this response cannot be generalized to every patient.",
+  },
+  {
+    scenario: "aspiration", key: "fio2", target: 60,
+    titleFa: "آسپیراسیون · اکسیژن دمی", titleEn: "Aspiration · inspired oxygen",
+    promptFa: "در کیس فرضیِ آسپیراسیون، فقط کسر اکسیژن دمی (Fraction of Inspired Oxygen, FiO₂) را از ۴۰٪ به ۶۰٪ برسان. فشار اکسیژن شریانی و شانت مؤثر را مقایسه کن.",
+    promptEn: "In the fictional aspiration case, change only fraction of inspired oxygen (FiO₂) from 40% to 60%. Compare arterial oxygen tension and effective shunt.",
+    rationaleFa: "اکسیژن آلوئولی مدل افزایش می یابد، ولی شانت ثابت می ماند و پاسخ اکسیژناسیون را محدود می کند.",
+    rationaleEn: "Modeled alveolar oxygen rises, while shunt remains unchanged and limits the oxygenation response.",
+  },
+  {
+    scenario: "sepsis-acidosis", key: "rr", target: 25,
+    titleFa: "اسیدوز در سپسیس · تعداد تنفس", titleEn: "Sepsis acidosis · respiratory rate",
+    promptFa: "در کیس فرضیِ سپسیس، فقط تعداد تنفس (Respiratory Rate, RR) را از ۱۸ به ۲۵ نفس در دقیقه برسان. دی اکسید کربن شریانی و مدت بازدم را بررسی کن.",
+    promptEn: "In the fictional sepsis case, change only respiratory rate (RR) from 18 to 25 breaths per minute. Examine arterial carbon dioxide and expiratory time.",
+    rationaleFa: "تهویه آلوئولی در مدل بیشتر و دی اکسید کربن کمتر می شود؛ زمان بازدم کوتاه تر را نیز باید دید.",
+    rationaleEn: "Modeled alveolar ventilation rises and carbon dioxide falls; expiratory time also becomes shorter.",
+  },
+];
 
 function courseTable(headers, rows) {
   const table = node("table", undefined, "course-table");
@@ -451,127 +503,154 @@ function courseTable(headers, rows) {
   return table;
 }
 
-function courseList(items, className) {
+function courseList(items, className = "course-points") {
   const list = node("ul", undefined, className);
   for (const item of items) list.append(node("li", item));
   return list;
 }
 
-function appendCoursePages(addPage) {
-  for (const chapter of courseChapters) {
-    coursePages.push(addPage(chapter.id + "-opening", chapter.title, node("p", chapter.lead)));
-    for (const [index, section] of chapter.sections.entries()) {
-      if (section.table) {
-        for (let start = 0; start < section.table.rows.length; start += 2) {
-          coursePages.push(addPage(
-            chapter.id + "-table-" + index + "-" + start,
-            section.heading,
-            courseTable(section.table.headers, section.table.rows.slice(start, start + 2)),
-          ));
-        }
-      }
-      for (const [offset, paragraph] of (section.paragraphs || []).entries()) {
-        coursePages.push(addPage(chapter.id + "-text-" + index + "-" + offset, section.heading, node("p", paragraph)));
-      }
-      if (section.bullets) {
-        for (let start = 0; start < section.bullets.length; start += 2) {
-          coursePages.push(addPage(chapter.id + "-bullets-" + index + "-" + start, section.heading, courseList(section.bullets.slice(start, start + 2), "course-points")));
-        }
-      }
+function lessonDetail(title, contents, className = "concept-card", open = false) {
+  const detail = node("details", undefined, className);
+  const summary = node("summary");
+  summary.append(node("span", title), node("span", "+", "detail-symbol"));
+  detail.open = open;
+  detail.append(summary, ...contents);
+  return detail;
+}
+
+function lessonChapter(title, lead) {
+  const article = node("article", undefined, "reading-chapter");
+  article.append(node("span", tx("درسنامه تعاملی", "Interactive reading"), "reading-kicker"), node("h3", title), node("p", lead, "reading-lead"));
+  return article;
+}
+
+function introChapter() {
+  const chapter = lessonChapter(lesson.title, lesson.intro);
+  const volumeDiagram = node("div", undefined, "volume-diagram");
+  volumeDiagram.dir = "ltr";
+  volumeDiagram.setAttribute("role", "img");
+  volumeDiagram.setAttribute("aria-label", tx("بخش های ظرفیت کل ریه: حجم ذخیره دمی، حجم جاری، حجم ذخیره بازدمی و حجم باقیمانده", "Total lung capacity: inspiratory reserve, tidal volume, expiratory reserve and residual volume"));
+  for (const text of ["IRV", "Vₜ", "ERV", "RV"]) volumeDiagram.append(node("div", text));
+  chapter.append(volumeDiagram);
+  for (const [start, titleFa, titleEn] of [[0, "حجم های ریه (Lung Volumes)", "Lung volumes"], [4, "ظرفیت های ریه (Lung Capacities)", "Lung capacities"]]) {
+    const grid = node("div", undefined, "reading-volume-grid");
+    for (const item of lesson.volumes.slice(start, start + 4)) {
+      const entry = node("article", undefined, "volume-entry");
+      const abbr = node("span", item.abbr, "mono"); abbr.dir = "ltr";
+      entry.append(abbr, node("h4", item.name), node("strong", item.value), node("p", item.definition));
+      grid.append(entry);
     }
-    coursePages.push(addPage(chapter.id + "-example", tx("مثال حل شده · ", "Worked example · ") + chapter.title,
-      node("p", chapter.workedExample.prompt), courseList(chapter.workedExample.steps, "course-points")));
-    coursePages.push(addPage(chapter.id + "-summary", tx("خلاصه · ", "Summary · ") + chapter.title,
-      courseList(chapter.summary, "course-points")));
-    const checkpoint = node("div", undefined, "course-checkpoint");
-    const reveal = node("button", tx("نمایش پاسخ", "Show answer"), "secondary-button");
-    reveal.type = "button";
-    const answer = node("p", chapter.checkpoint.answer);
-    answer.hidden = true;
-    reveal.addEventListener("click", () => { answer.hidden = false; reveal.hidden = true; });
-    checkpoint.append(node("p", chapter.checkpoint.prompt), reveal, answer);
-    coursePages.push(addPage(chapter.id + "-checkpoint", tx("خودآزمایی · ", "Self-check · ") + chapter.title, checkpoint));
-    for (let start = 0; start < chapter.glossary.length; start += 3) {
-      const entries = chapter.glossary.slice(start, start + 3).map(item => {
-        const entry = node("div", undefined, "course-term");
-        entry.append(node("strong", item.term), node("p", item.definition));
-        return entry;
-      });
-      coursePages.push(addPage(chapter.id + "-glossary-" + start, tx("واژه نامه · ", "Glossary · ") + chapter.title, ...entries));
-    }
-    const references = node("ul", undefined, "reader-references");
-    appendSources(references, chapter.sources);
-    coursePages.push(addPage(chapter.id + "-sources", tx("منابع · ", "References · ") + chapter.title, references));
+    chapter.append(lessonDetail(tx(titleFa, titleEn), [grid], "concept-card", start === 0));
   }
+  for (const concept of lesson.concepts) chapter.append(lessonDetail(concept.title, [node("p", concept.body)]));
+  const sourcesList = node("ul", undefined, "reader-references");
+  appendSources(sourcesList, lesson.sources);
+  chapter.append(lessonDetail(tx("منابع علمی", "Scientific sources"), [sourcesList], "concept-card source-detail"));
+  return chapter;
+}
+
+function courseChapter(chapter) {
+  const article = lessonChapter(chapter.title, chapter.lead);
+  for (const [index, section] of chapter.sections.entries()) {
+    const contents = [];
+    if (section.table) contents.push(courseTable(section.table.headers, section.table.rows));
+    for (const paragraph of section.paragraphs || []) contents.push(node("p", paragraph));
+    if (section.bullets) contents.push(courseList(section.bullets));
+    article.append(lessonDetail(section.heading, contents, "concept-card", index === 0));
+  }
+  article.append(lessonDetail(tx("مثال حل شده", "Worked example"), [node("p", chapter.workedExample.prompt), courseList(chapter.workedExample.steps)], "concept-card example-detail"));
+  article.append(lessonDetail(tx("نکته های کلیدی", "Key takeaways"), [courseList(chapter.summary)]));
+  const glossary = node("dl", undefined, "lesson-glossary");
+  for (const term of chapter.glossary) glossary.append(node("dt", term.term), node("dd", term.definition));
+  article.append(lessonDetail(tx("واژه نامه", "Glossary"), [glossary]));
+  const sourcesList = node("ul", undefined, "reader-references");
+  appendSources(sourcesList, chapter.sources);
+  article.append(lessonDetail(tx("منابع علمی این فصل", "Chapter references"), [sourcesList], "concept-card source-detail"));
+  return article;
+}
+
+function modesChapter() {
+  const article = lessonChapter(tx("مدهای تهویه", "Ventilation modes"), tx("تفاوت هدف دستگاه، نفس اجباری و تنفس خودبه خودی را با هم مقایسه کن.", "Compare device targets, mandatory breaths and spontaneous breathing."));
+  for (const mode of modes) article.append(lessonDetail(mode.short + " · " + mode.title, [
+    node("p", mode.description),
+    node("h4", tx("کاربرد آموزشی", "Educational use")), node("p", mode.uses),
+    node("h4", tx("روی مانیتور ببین", "Inspect on the monitor")), node("p", mode.watch),
+  ]));
+  return article;
+}
+
+function chapterEntries() {
+  return [
+    { id: "volumes", title: lesson.title, render: introChapter },
+    ...courseChapters.map(chapter => ({ id: chapter.id, title: chapter.title, render: () => courseChapter(chapter) })),
+    { id: "modes", title: tx("مدهای تهویه", "Ventilation modes"), render: modesChapter },
+  ];
+}
+
+function showLessonChapter(index) {
+  const entries = chapterEntries();
+  lessonChapterIndex = Math.min(Math.max(index, 0), entries.length - 1);
+  const nav = find("#lesson-chapter-nav");
+  replaceContents(nav);
+  entries.forEach((entry, itemIndex) => {
+    const button = node("button", entry.title, "chapter-button");
+    button.type = "button";
+    button.setAttribute("aria-current", String(itemIndex === lessonChapterIndex));
+    button.addEventListener("click", () => showLessonChapter(itemIndex));
+    nav.append(button);
+  });
+  const reader = find("#lesson-reader");
+  replaceContents(reader, entries[lessonChapterIndex].render());
+  reader.scrollTop = 0;
+}
+
+function showLessonPane(pane) {
+  lessonPane = pane;
+  const reading = pane === "reading";
+  find("#lesson-reading").hidden = !reading;
+  find("#lesson-assessment").hidden = reading;
+  find("#lesson-reading-tab").setAttribute("aria-pressed", String(reading));
+  find("#lesson-assessment-tab").setAttribute("aria-pressed", String(!reading));
 }
 
 function downloadHandbook() {
-  const chapters = coursePages.map(page => {
-    const copy = page.cloneNode(true);
-    copy.hidden = false;
-    for (const element of copy.querySelectorAll("[hidden]")) element.hidden = false;
-    for (const button of copy.querySelectorAll("button")) button.remove();
-    return copy.outerHTML;
+  const chapters = chapterEntries().map(entry => {
+    const article = entry.render();
+    for (const detail of article.querySelectorAll("details")) detail.open = true;
+    return article.outerHTML;
   }).join("\n");
-  const style = `@page{size:A4;margin:18mm}*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;direction:${language === "en" ? "ltr" : "rtl"};color:#102533;background:#e9f4f5;line-height:1.8;margin:0;padding:24px}main{max-width:850px;margin:auto}header{background:#0b2534;color:white;padding:24px;border-radius:14px;margin-bottom:20px}h1{font-size:1.8rem;margin:0}h2{color:#086a75;font-size:1.22rem;margin:0 0 12px}section{background:white;padding:20px;margin:12px 0;border-radius:12px;break-inside:avoid}p{margin:8px 0}table{border-collapse:collapse;width:100%;font-size:.89rem}td,th{border:1px solid #bfd4da;padding:9px;vertical-align:top}th{background:#d9eef0}li{margin:5px 0}a{color:#086a75}.course-term{padding:8px;border-bottom:1px solid #d9eef0}@media print{body{background:white;padding:0}header,section{border-radius:0;box-shadow:none}}`;
-  const html = `<!doctype html><html lang="${language}" dir="${language === "en" ? "ltr" : "rtl"}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${tx("جزوه آموزشی ونتیلاتور", "Ventilator learning handbook")}</title><style>${style}</style><main><header><h1>${tx("جزوه آموزشی ونتیلاتور", "Ventilator learning handbook")}</h1><p>${tx("حجم ها، تهویه آلوئولی و مکانیک تنفس", "Lung volumes, alveolar ventilation and respiratory mechanics")}</p></header>${chapters}</main></html>`;
+  const style = `@page{size:A4;margin:18mm}*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;direction:${language === "en" ? "ltr" : "rtl"};color:#102533;background:#e9f4f5;line-height:1.8;margin:0;padding:24px}main{max-width:850px;margin:auto}header{background:#0b2534;color:white;padding:24px;border-radius:14px;margin-bottom:20px}h1{font-size:1.8rem;margin:0}h3{color:#086a75;font-size:1.22rem;margin:0 0 12px}article{background:white;padding:20px;margin:12px 0;border-radius:12px;break-inside:avoid}details{border-bottom:1px solid #bfd4da;padding:10px}summary{font-weight:bold}p{margin:8px 0}table{border-collapse:collapse;width:100%;font-size:.89rem}td,th{border:1px solid #bfd4da;padding:9px;vertical-align:top}th{background:#d9eef0}li{margin:5px 0}a{color:#086a75}.reading-volume-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}@media print{body{background:white;padding:0}header,article{border-radius:0}}`;
+  const html = `<!doctype html><html lang="${language}" dir="${language === "en" ? "ltr" : "rtl"}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${tx("جزوه آموزشی ونتیلاتور", "Ventilator learning handbook")}</title><style>${style}</style><main><header><h1>${tx("جزوه آموزشی ونتیلاتور", "Ventilator learning handbook")}</h1><p>${tx("حجم های ریه، تهویه آلوئولی، مکانیک و مدهای ونتیلاتور", "Lung volumes, alveolar ventilation, mechanics and ventilator modes")}</p></header>${chapters}</main></html>`;
   const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
-  const link = node("a");
-  link.href = url;
-  link.download = "ventilator-course-" + language + ".html";
-  link.click();
+  const link = node("a"); link.href = url; link.download = "ventilator-course-" + language + ".html"; link.click();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
+function selectPractice(index) {
+  practiceIndex = index;
+  const task = practiceChallenges[index];
+  for (const [itemIndex, button] of [...find("#practice-list").children].entries()) button.setAttribute("aria-pressed", String(itemIndex === index));
+  find("#practice-active").hidden = false;
+  setText("#practice-prompt", tx(task.promptFa, task.promptEn));
+  find("#practice-feedback").hidden = true;
+}
+
+function buildPractice() {
+  const list = find("#practice-list"); replaceContents(list);
+  for (const [index, task] of practiceChallenges.entries()) {
+    const button = node("button", tx(task.titleFa, task.titleEn), "practice-choice");
+    button.type = "button";
+    button.addEventListener("click", () => selectPractice(index));
+    list.append(button);
+  }
+  selectPractice(practiceIndex);
+}
+
 function buildLesson() {
-  setText("#lesson-title", lesson.title);
-  setText("#lesson-intro", lesson.intro);
-  const pages = find("#lesson-view .paged-pages");
-  const quiz = find("#quiz-prompt").closest("section");
-  for (const page of pages.querySelectorAll("[data-panel-page]")) if (page !== quiz && page.dataset.panelPage !== "intro") page.remove();
-  coursePages.length = 0;
-
-  function addPage(key, title, ...content) {
-    const page = node("section", undefined, "lesson-panel");
-    page.dataset.panelPage = key;
-    page.dataset.pageTitle = title;
-    page.hidden = true;
-    page.append(node("h2", title), ...content);
-    pages.append(page);
-    return page;
-  }
-
-  for (const [index, volume] of lesson.volumes.entries()) {
-    if (index % 2 !== 0) continue;
-    const key = index < 4 ? "volumes" : "capacities";
-    const number = (index % 4) / 2 + 1;
-    const entries = lesson.volumes.slice(index, index + 2).map(item => {
-      const entry = node("article", undefined, "volume-entry");
-      const abbreviation = node("span", item.abbr, "mono");
-      abbreviation.dir = "ltr";
-      entry.append(abbreviation, node("h3", item.name), node("strong", item.value), node("p", item.definition));
-      return entry;
-    });
-    addPage(key + "-" + number, volume.abbr + tx(" و ", " and ") + lesson.volumes[index + 1].abbr, ...entries);
-  }
-  pages.append(quiz);
-  appendCoursePages(addPage);
-  for (const [index, concept] of lesson.concepts.entries()) {
-    addPage("concept-" + (index + 1), concept.title, node("p", concept.body));
-  }
-  for (const mode of modes) {
-    const title = mode.short + " · " + mode.title;
-    addPage("mode-" + mode.id, title, node("p", mode.description));
-    addPage("mode-" + mode.id + "-uses", title + tx(" · کاربرد", " · Uses"), node("p", mode.uses));
-    addPage("mode-" + mode.id + "-watch", title + tx(" · روی مانیتور", " · On the monitor"), node("p", mode.watch));
-  }
-  for (let start = 0; start < lesson.sources.length; start += 4) {
-    const number = start / 4 + 1;
-    const list = node("ul", undefined, "reader-references");
-    appendSources(list, lesson.sources.slice(start, start + 4));
-    addPage("sources-" + number, tx("منابع درس ", "Lesson references ") + number, list);
-  }
+  showLessonChapter(lessonChapterIndex);
   buildQuiz();
+  buildPractice();
+  showLessonPane(lessonPane);
 }
 
 function buildQuiz() {
@@ -579,8 +658,7 @@ function buildQuiz() {
   const container = find("#quiz-options");
   const feedback = find("#quiz-feedback");
   setText("#quiz-prompt", prompt);
-
-  container.replaceChildren();
+  replaceContents(container);
   feedback.hidden = true;
   options.forEach((option, index) => {
     const answer = node("button", option, "quiz-option");
@@ -595,7 +673,7 @@ function buildQuiz() {
       answer.classList.add(isCorrect ? "correct" : "incorrect");
       answer.setAttribute("aria-pressed", "true");
       feedback.hidden = false;
-      feedback.textContent = isCorrect ? tx("درست است. ", "Correct. ") + explanation : tx("دوباره تلاش کن. به حجم باقی‌مانده پس از یک بازدم معمولی فکر کن.", "Try again. Think about the air left after a normal exhalation.");
+      feedback.textContent = isCorrect ? tx("درست است. ", "Correct. ") + explanation : tx("دوباره تلاش کن. به حجم باقی مانده پس از یک بازدم معمولی فکر کن.", "Try again. Think about the air left after a normal exhalation.");
     });
     container.append(answer);
   });
@@ -659,7 +737,7 @@ function switchLanguage(next) {
   severity.abbreviation.title = tx("شدت تنگی در مقیاس آموزشی", "Illustrative airway narrowing severity");
   severity.input.setAttribute("aria-label", severity.abbreviation.title);
   const airwaySources = find("#airway-sources");
-  airwaySources.replaceChildren();
+  replaceContents(airwaySources);
   appendSources(airwaySources, airwayTraining.sources);
   buildLesson();
   for (const pager of pagers.values()) pager.refresh();
@@ -693,7 +771,7 @@ buildControls(
 appendSources(find("#airway-sources"), airwayTraining.sources);
 buildLesson();
 find("#download-handbook").addEventListener("click", downloadHandbook);
-for (const selector of ["#device-settings-view", "#device-airway-view", "#device-physiology-view", "#lesson-view"]) {
+for (const selector of ["#device-settings-view", "#device-airway-view", "#device-physiology-view"]) {
   pagers.set(selector, createPager(find(selector)));
 }
 resetSettings();
@@ -732,6 +810,30 @@ pauseButton.addEventListener("click", () => setPaused(!chart.paused));
 find("#tab-simulator").addEventListener("click", () => showView(false));
 find("#tab-lesson").addEventListener("click", () => showView(true));
 find("#open-simulator").addEventListener("click", () => showView(false));
+find("#lesson-reading-tab").addEventListener("click", () => showLessonPane("reading"));
+find("#lesson-assessment-tab").addEventListener("click", () => showLessonPane("assessment"));
+find("#practice-open-monitor").addEventListener("click", () => {
+  caseSelect.value = practiceChallenges[practiceIndex].scenario;
+  resetSettings();
+  practiceBaseline = { scenario: caseSelect.value, condition: conditionSelect.value, settings: { ...settings }, mechanics: { ...mechanicsOverrides }, bicarbonate };
+  showDeviceTab(find("#device-monitor-tab"));
+  showView(false);
+});
+find("#practice-check").addEventListener("click", () => {
+  const task = practiceChallenges[practiceIndex];
+  const onlyRequestedChange = practiceBaseline &&
+    caseSelect.value === practiceBaseline.scenario && conditionSelect.value === practiceBaseline.condition &&
+    bicarbonate === practiceBaseline.bicarbonate &&
+    Object.keys({ ...practiceBaseline.mechanics, ...mechanicsOverrides }).every(key => mechanicsOverrides[key] === practiceBaseline.mechanics[key]) &&
+    Object.keys(practiceBaseline.settings).every(key => key === task.key || settings[key] === practiceBaseline.settings[key]);
+  const correct = onlyRequestedChange && settings[task.key] === task.target;
+  const feedback = find("#practice-feedback");
+  feedback.hidden = false;
+  feedback.dataset.correct = String(correct);
+  feedback.textContent = correct
+    ? tx("تنظیم خواسته شده ثبت شد. ", "Requested setting reached. ") + tx(task.rationaleFa, task.rationaleEn)
+    : tx("هنوز تنظیم هدف دیده نمی شود. کیس فرضی و همان یک متغیر را روی مانیتور بررسی کن.", "The target setting is not shown yet. Check the fictional case and the single requested control on the monitor.");
+});
 for (const [button, tab] of [
   ["#case-open-monitor", "#device-monitor-tab"],
   ["#airway-open-monitor", "#device-monitor-tab"],
@@ -746,6 +848,7 @@ for (const [button, tab] of [
 for (const button of deviceTabs) button.addEventListener("click", () => showDeviceTab(button));
 
 const fullscreenButton = find("#fullscreen-toggle");
+document.body.classList.toggle("fullscreen-available", Boolean(document.fullscreenEnabled));
 if (document.fullscreenEnabled) {
   fullscreenButton.hidden = false;
   fullscreenButton.addEventListener("click", async () => {

@@ -21,7 +21,7 @@ function bounded(value, fallback, min, max) {
 }
 
 function resolveAirway(settings, baselineResistance) {
-  const id = Object.hasOwn(airwayStates, settings.airway) ? settings.airway : "clear";
+  const id = Object.prototype.hasOwnProperty.call(airwayStates, settings.airway) ? settings.airway : "clear";
   if (id === "blocked") {
     return {
       id,
