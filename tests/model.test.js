@@ -60,6 +60,32 @@ test("expiratory hold reports measured total PEEP and intrinsic PEEP", () => {
     && Math.abs(sample.pressure - result.hold.pressure) < 1e-9));
 });
 
+test("diagnostic occlusions measure the original breath without creating air trapping or reducing delivered volume", () => {
+  const patient = { ...scenario, id: "copd", compliance: 80, resistance: 25 };
+  for (const mode of ["VC", "PC"]) {
+    const controls = { ...settings, mode, rr: 25 };
+    const baseline = simulate(patient, controls);
+    for (const hold of ["inspiratory", "expiratory"]) {
+      const measured = simulate(patient, { ...controls, hold });
+      const expected = hold === "inspiratory"
+        ? baseline.metrics.plateau
+        : controls.peep + baseline.metrics.intrinsicPeep;
+      assert.ok(Math.abs(measured.hold.pressure - expected) < 1e-8);
+      for (const key of ["peak", "tidalVolume", "minuteVentilation", "intrinsicPeep"]) {
+        assert.equal(measured.metrics[key], baseline.metrics[key], key);
+      }
+      assert.equal(measured.gas.paco2, baseline.gas.paco2);
+      assert.equal(measured.regional.samples.length, measured.samples.length);
+      const frozen = measured.regional.samples.filter(({ time }) =>
+        time >= measured.hold.start && time < measured.hold.end);
+      assert.ok(frozen.length > 10);
+      assert.ok(frozen.every(({ fastFlow, slowFlow, fastVolume, slowVolume }) =>
+        fastFlow === 0 && slowFlow === 0 &&
+        fastVolume === frozen[0].fastVolume && slowVolume === frozen[0].slowVolume));
+    }
+  }
+});
+
 test("holds are unavailable when spontaneous effort prevents passive pressure measurement", () => {
   for (const mode of ["CPAP", "BILEVEL", "SIMV"]) {
     const result = simulate({ ...scenario, effort: 7 }, { ...settings, mode, hold: "inspiratory" });

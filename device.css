@@ -82,6 +82,7 @@ body:has(#simulator-view:not([hidden])) main {
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr) auto;
   grid-template-areas: "heading" "navigation" "display" "controls";
+  grid-template-columns: minmax(0, 1fr);
   border: 1px solid #243642;
   border-radius: 10px;
   min-width: 0;
@@ -926,3 +927,19 @@ body.simulator-active main { width: min(100%, 1800px); }
   body.fullscreen-available .header-inner .brand-mark { width: 29px; height: 29px; }
   body.fullscreen-available .header-inner .nav-button { padding-inline: 6px; font-size: .78rem; }
 }
+
+.resident-rounds { grid-column: 1 / -1; min-width: 0; }
+.resident-rounds label { display: block; margin-block-end: 4px; color: #b7d2df; font-size: .87rem; }
+.resident-rounds select { width: 100%; max-width: 44rem; }
+.resident-rounds p { max-width: 88ch; margin-block: .8em; }
+.resident-task { padding-inline-start: .8em; border-inline-start: 3px solid #6cd4c9; }
+.resident-reference summary { cursor: pointer; color: #98e3da; }
+.resident-reference ul { padding-inline-start: 1.4rem; }
+.resident-reference a { color: #b0efff; text-decoration: underline; }
+#resident-feedback { margin-block-start: 1.1rem; }
+#resident-feedback h4 { color: #eefcf7; margin-block: 0 .6rem; }
+#resident-goals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: .55rem; margin: 0; padding: 0; list-style: none; }
+#resident-goals li { min-width: 0; padding: .8rem 1rem; border-inline-start: 3px solid #efb972; border-radius: 6px; background: #203c4a; color: #f3fbff; }
+#resident-goals li[data-passed="true"] { border-color: #6cdbbc; }
+#resident-goals p { margin: .25em 0; line-height: 1.6; }
+#resident-submit-monitor { border: 1px solid #6cdbbc; color: #b8ffed; white-space: nowrap; }

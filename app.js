@@ -1,5 +1,6 @@
-import { airwayTraining as airwayTrainingFa, courseChapters as courseChaptersFa, lesson as lessonFa, scenarios as scenariosFa, conditions as conditionsFa, modes as modesFa, contentEn } from "./content.js?v=10-regional-holds";
-import { simulate } from "./model.js?v=10-regional-holds";
+import { residentCases, evaluateResidentCase } from "./resident-cases.js?v=1";
+import { airwayTraining as airwayTrainingFa, courseChapters as courseChaptersFa, lesson as lessonFa, scenarios as scenariosFa, conditions as conditionsFa, modes as modesFa, contentEn } from "./content.js?v=13-resident-cases";
+import { simulate } from "./model.js?v=13-resident-cases";
 import { createWaveforms } from "./waveforms.js?v=4-airway";
 import { createOrganMotion } from "./organ-motion.js?v=4-airway";
 import { startOfflineAccess } from "./offline-access.js?v=1";
@@ -48,6 +49,8 @@ let renderedScenario = null;
 let offlineState = { status: "not-ready" };
 let offlineController = null;
 let practiceBaseline = null;
+let residentAttempt = null;
+let residentObservation = null;
 
 function renderOfflineAccess() {
   const expiry = offlineState.validUntil;
@@ -71,7 +74,8 @@ function renderOfflineAccess() {
 const chart = createWaveforms(sample => {
   const phase = sample.flow > 0.75 ? "inspiration" : sample.flow < -0.75 ? "expiration" : "low";
   for (const indicator of breathIndicators) {
-    if (indicator.textContent !== phase) {
+    if (indicator.dataset.phase !== phase || indicator.lang !== language) {
+      indicator.lang = language;
       indicator.textContent = phase === "inspiration" ? tx("دم", "Inspiration") : phase === "expiration" ? tx("بازدم", "Expiration") : tx("جریان کم", "Low flow");
       indicator.dataset.phase = phase;
     }
@@ -97,7 +101,7 @@ function setText(selector, value) {
 }
 
 function makeSourceLink(source) {
-  const link = node("a", source.label);
+  const link = node("a", tx(source.labelFa ?? source.label, source.label));
   link.href = source.url;
   link.target = "_blank";
   link.rel = "noopener noreferrer";
@@ -190,6 +194,7 @@ function buildControls(definitions, selector, elements, values) {
     elements.set(config.key, { input, output, wrapper, abbreviation });
 
     input.addEventListener("input", () => {
+      invalidateResidentMeasurement();
       values[config.key] = Number(input.value);
       render();
     });
@@ -372,6 +377,7 @@ function render() {
   if (bicarbonate !== null) scenario.hco3 = bicarbonate;
   const mode = modes.find(item => item.id === settings.mode) ?? modes[0];
   const { samples, metrics, gas, airway, hold, regional } = simulate(scenario, settings);
+  residentObservation = { metrics, gas, hold };
   if (regional?.samples.length === samples.length) {
     for (let index = 0; index < samples.length; index++) samples[index].regional = regional.samples[index];
   }
@@ -396,11 +402,12 @@ function render() {
   return hold;
 }
 
-function resetSettings() {
+function resetSettings(initialSettings = {}) {
+  invalidateResidentMeasurement();
   conditionSelect.value = conditions[0].id;
   bicarbonate = null;
   resetMechanics();
-  Object.assign(settings, defaults, selectedScenario().defaults);
+  Object.assign(settings, defaults, selectedScenario().defaults, initialSettings);
   modeSelect.value = settings.mode;
   render();
 }
@@ -619,14 +626,24 @@ function downloadHandbook() {
     for (const detail of article.querySelectorAll("details")) detail.open = true;
     return article.outerHTML;
   }).join("\n");
+  const exercises = node("section");
+  exercises.append(node("h2", tx("تمرین‌های راند ونتیلاتور", "Resident ventilator rounds")));
+  for (const task of residentCases) {
+    const article = node("article");
+    const references = node("ul");
+    appendSources(references, task.sources);
+    article.append(node("h3", task.title[language]), node("p", task.vignette[language]), node("p", task.task[language]), references);
+    exercises.append(article);
+  }
   const style = `@page{size:A4;margin:18mm}*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;direction:${language === "en" ? "ltr" : "rtl"};color:#102533;background:#e9f4f5;line-height:1.8;margin:0;padding:24px}main{max-width:850px;margin:auto}header{background:#0b2534;color:white;padding:24px;border-radius:14px;margin-bottom:20px}h1{font-size:1.8rem;margin:0}h3{color:#086a75;font-size:1.22rem;margin:0 0 12px}article{background:white;padding:20px;margin:12px 0;border-radius:12px;break-inside:avoid}details{border-bottom:1px solid #bfd4da;padding:10px}summary{font-weight:bold}p{margin:8px 0}table{border-collapse:collapse;width:100%;font-size:.89rem}td,th{border:1px solid #bfd4da;padding:9px;vertical-align:top}th{background:#d9eef0}li{margin:5px 0}a{color:#086a75}.reading-volume-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}@media print{body{background:white;padding:0}header,article{border-radius:0}}`;
-  const html = `<!doctype html><html lang="${language}" dir="${language === "en" ? "ltr" : "rtl"}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${tx("جزوه آموزشی ونتیلاتور", "Ventilator learning handbook")}</title><style>${style}</style><main><header><h1>${tx("جزوه آموزشی ونتیلاتور", "Ventilator learning handbook")}</h1><p>${tx("حجم های ریه، تهویه آلوئولی، مکانیک و مدهای ونتیلاتور", "Lung volumes, alveolar ventilation, mechanics and ventilator modes")}</p></header>${chapters}</main></html>`;
+  const html = `<!doctype html><html lang="${language}" dir="${language === "en" ? "ltr" : "rtl"}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${tx("جزوه آموزشی ونتیلاتور", "Ventilator learning handbook")}</title><style>${style}</style><main><header><h1>${tx("جزوه آموزشی ونتیلاتور", "Ventilator learning handbook")}</h1><p>${tx("حجم های ریه، تهویه آلوئولی، مکانیک و مدهای ونتیلاتور", "Lung volumes, alveolar ventilation, mechanics and ventilator modes")}</p></header>${chapters}${exercises.outerHTML}</main></html>`;
   const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
   const link = node("a"); link.href = url; link.download = "ventilator-course-" + language + ".html"; link.click();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
 function selectPractice(index) {
+  if (index !== practiceIndex) practiceBaseline = null;
   practiceIndex = index;
   const task = practiceChallenges[index];
   for (const [itemIndex, button] of [...find("#practice-list").children].entries()) button.setAttribute("aria-pressed", String(itemIndex === index));
@@ -646,10 +663,139 @@ function buildPractice() {
   selectPractice(practiceIndex);
 }
 
+function selectedResidentCase() {
+  const selected = find("#resident-case-select").value;
+  return residentCases.find(item => item.id === selected) ?? residentCases[0];
+}
+
+function invalidateResidentMeasurement() {
+  if (!residentAttempt) return;
+  residentAttempt.holds = {};
+  settings.hold = "none";
+}
+
+function renderResidentRound() {
+  const task = selectedResidentCase();
+  const select = find("#resident-case-select");
+  fillSelect(select, residentCases, item => item.title[language]);
+  select.value = task.id;
+  setText("#resident-vignette", task.vignette[language]);
+  setText("#resident-task", task.task[language]);
+  const sources = find("#resident-sources");
+  replaceContents(sources);
+  appendSources(sources, task.sources);
+  const started = Boolean(residentAttempt);
+  setText("#resident-open-monitor", started ? tx("ادامه روی مانیتور", "Continue on monitor") : tx("شروع روی مانیتور", "Start on monitor"));
+  for (const id of ["#resident-check", "#resident-restart", "#resident-leave", "#resident-submit-monitor"]) {
+    find(id).hidden = !started;
+  }
+  find("#reset-monitor").hidden = started;
+  showResidentFeedback();
+}
+
+function startResidentAttempt() {
+  const task = selectedResidentCase();
+  practiceBaseline = null;
+  residentAttempt = null;
+  caseSelect.value = task.scenario;
+  resetSettings(task.initialSettings);
+  residentAttempt = {
+    caseId: task.id, condition: conditionSelect.value, settings: { ...settings },
+    holds: {}, submission: null,
+  };
+  renderResidentRound();
+}
+
+function endResidentAttempt() {
+  residentAttempt = null;
+  renderResidentRound();
+}
+
+function openResidentMonitor() {
+  showDeviceTab(find("#device-monitor-tab"));
+  setPaused(false);
+  showView(false);
+}
+
+function describeExtraControl(key, observation) {
+  const definition = controlDefinitions.find(control => control.key === key);
+  const title = definition?.label ?? {
+    mode: tx("مد", "Mode"), airway: tx("وضعیت لوله", "Tube state"),
+    airwaySeverity: tx("شدت انسداد", "Obstruction severity"),
+  }[key];
+  function display(value) {
+    if (key === "airway") return airwayTraining.states.find(state => state.id === value)?.title ?? value;
+    if (key === "heartRate") return value ?? 78;
+    return definition?.format ? definition.format(value) : value;
+  }
+  return title + " (" + display(observation.settings[key]) +
+    tx("، مقدار آغازین ", ", initial ") + display(residentAttempt.settings[key]) + ")";
+}
+
+function showResidentFeedback() {
+  const submission = residentAttempt?.submission;
+  find("#resident-feedback").hidden = !submission;
+  if (!submission) return;
+  const task = selectedResidentCase();
+  let goals;
+  if (submission.patientChanged) {
+    goals = [{
+      passed: false, label: tx("بیمار و شرایط سناریو", "Case and patient conditions"),
+      observed: tx("بیمار، بیماری همراه، مکانیک ریه یا بیکربنات تغییر کرده است.", "The patient, comorbidity, lung mechanics or bicarbonate changed."),
+      feedback: tx("با «شروع دوبارهٔ سناریو» بیمار اولیه را برگردان و پاسخ را روی ونتیلاتور تنظیم کن.", "Restart the case to restore its original patient and adjust the ventilator."),
+    }];
+  } else {
+    goals = evaluateResidentCase(task.id, submission.observation, language);
+    if (submission.otherControls.length) {
+      goals = [...goals, {
+        passed: false, label: tx("تنظیمات خارج از هدف تمرین", "Changes outside the task"),
+        observed: submission.otherControls.map(key => describeExtraControl(key, submission.observation)).join(tx("، ", ", ")),
+        feedback: tx("این تنظیمات را به مقدار شروع سناریو برگردان تا اثر تصمیم خواسته‌شده قابل مقایسه باشد.", "Restore these controls to their starting values to isolate the requested change."),
+      }];
+    }
+  }
+  const count = goals.filter(row => row.passed).length;
+  const result = find("#resident-result");
+  result.dataset.correct = String(count === goals.length);
+  result.textContent = tx("بازخورد آخرین پاسخ", "Last submission") + " · " + count + " / " + goals.length;
+  const rows = goals.map(goal => {
+    const row = node("li");
+    row.dataset.passed = String(goal.passed);
+    const status = goal.passed ? tx("برآورده شد", "Met") : tx("نیاز به بازبینی", "Review");
+    row.append(node("strong", status + " · " + goal.label), node("p", goal.observed), node("p", goal.feedback));
+    return row;
+  });
+  replaceContents(find("#resident-goals"), ...rows);
+}
+
+function submitResidentSettings() {
+  if (!residentAttempt) return;
+  const task = selectedResidentCase();
+  const allowed = new Set([...task.allowedSettings, "hold"]);
+  const otherControls = Object.keys(settings).filter(key => {
+    if (allowed.has(key)) return false;
+    const initial = residentAttempt.settings[key];
+    return key === "heartRate" ? (settings[key] ?? 78) !== (initial ?? 78) : settings[key] !== initial;
+  });
+  const base = selectedScenario();
+  residentAttempt.submission = {
+    patientChanged: residentAttempt.caseId !== task.id || caseSelect.value !== task.scenario ||
+      conditionSelect.value !== residentAttempt.condition || (bicarbonate ?? base.hco3) !== base.hco3 ||
+      mechanicsDefinitions.some(({ key }) => (mechanicsOverrides[key] ?? base[key]) !== base[key]),
+    otherControls,
+    observation: { ...residentObservation, settings: { ...settings }, holds: { ...residentAttempt.holds } },
+  };
+  showLessonPane("assessment");
+  showView(true);
+  showResidentFeedback();
+  find("#resident-result").focus();
+}
+
 function buildLesson() {
   showLessonChapter(lessonChapterIndex);
   buildQuiz();
   buildPractice();
+  renderResidentRound();
   showLessonPane(lessonPane);
 }
 
@@ -779,18 +925,22 @@ setPaused(chart.paused);
 
 caseSelect.addEventListener("change", () => resetSettings());
 conditionSelect.addEventListener("change", () => {
+  invalidateResidentMeasurement();
   settings.heartRate = null;
   render();
 });
 modeSelect.addEventListener("change", () => {
+  invalidateResidentMeasurement();
   settings.mode = modeSelect.value;
   render();
 });
 airwaySelect.addEventListener("change", () => {
+  invalidateResidentMeasurement();
   settings.airway = airwaySelect.value;
   render();
 });
 find("#control-hco3").addEventListener("input", event => {
+  invalidateResidentMeasurement();
   bicarbonate = Number(event.target.value);
   render();
 });
@@ -799,6 +949,7 @@ for (const [id, type] of [["#hold-inspiratory", "inspiratory"], ["#hold-expirato
     settings.hold = type;
     const hold = render();
     if (hold?.available) {
+      if (residentAttempt) residentAttempt.holds[type] = hold;
       setPaused(false);
       showDeviceTab(find("#device-monitor-tab"));
     }
@@ -812,27 +963,68 @@ find("#tab-lesson").addEventListener("click", () => showView(true));
 find("#open-simulator").addEventListener("click", () => showView(false));
 find("#lesson-reading-tab").addEventListener("click", () => showLessonPane("reading"));
 find("#lesson-assessment-tab").addEventListener("click", () => showLessonPane("assessment"));
+find("#resident-case-select").addEventListener("change", endResidentAttempt);
+find("#resident-open-monitor").addEventListener("click", () => {
+  if (!residentAttempt) startResidentAttempt();
+  openResidentMonitor();
+});
+find("#resident-restart").addEventListener("click", () => { startResidentAttempt(); openResidentMonitor(); });
+find("#resident-leave").addEventListener("click", () => {
+  endResidentAttempt();
+  find("#resident-case-select").focus();
+});
+find("#resident-check").addEventListener("click", submitResidentSettings);
+find("#resident-submit-monitor").addEventListener("click", submitResidentSettings);
 find("#practice-open-monitor").addEventListener("click", () => {
+  endResidentAttempt();
   caseSelect.value = practiceChallenges[practiceIndex].scenario;
   resetSettings();
   practiceBaseline = { scenario: caseSelect.value, condition: conditionSelect.value, settings: { ...settings }, mechanics: { ...mechanicsOverrides }, bicarbonate };
   showDeviceTab(find("#device-monitor-tab"));
   showView(false);
 });
+function practiceFeedback(task) {
+  if (practiceBaseline?.scenario !== task.scenario || caseSelect.value !== task.scenario) {
+    return tx("«رفتن به ونتیلاتور» را بزن تا این تمرین با بیمار و تنظیمات آغازین خودش شروع شود.",
+      "Open the ventilator to start this exercise with its own patient and initial settings.");
+  }
+  const base = selectedScenario();
+  if (conditionSelect.value !== practiceBaseline.condition ||
+      (bicarbonate ?? base.hco3) !== (practiceBaseline.bicarbonate ?? base.hco3) ||
+      mechanicsDefinitions.some(({ key }) => (mechanicsOverrides[key] ?? base[key]) !== (practiceBaseline.mechanics[key] ?? base[key]))) {
+    return tx("وضعیت بیمار، بیکربنات یا مکانیک تنفس عوض شده است. تمرین را دوباره از تنظیمات آغازین باز کن تا بتوانی اثر یک تغییر را مقایسه کنی.",
+      "The patient condition, bicarbonate, or mechanics changed. Reopen this exercise at baseline so you can compare the effect of one setting.");
+  }
+
+  const otherLabels = {
+    mode: tx("مد", "Mode"), airway: tx("وضعیت لوله", "Airway state"),
+    airwaySeverity: tx("شدت تنگی", "Narrowing severity"),
+  };
+  const changedControls = Object.keys(practiceBaseline.settings).filter(key => {
+    if (key === task.key || key === "hold") return false;
+    if (key === "heartRate") return (settings[key] ?? 78) !== (practiceBaseline.settings[key] ?? 78);
+    return settings[key] !== practiceBaseline.settings[key];
+  });
+  if (changedControls.length) {
+    const labels = changedControls.map(key => controlDefinitions.find(control => control.key === key)?.label ?? otherLabels[key]);
+    return tx("این تنظیم‌ها هم تغییر کرده‌اند و نتیجهٔ مقایسه را عوض می‌کنند. آن‌ها را به مقدار آغازین برگردان: ",
+      "Restore these additional changes to baseline so that the comparison isolates the requested setting: ") + labels.join(tx("، ", ", "));
+  }
+
+  if (settings[task.key] === task.target) return "";
+  const control = controlDefinitions.find(item => item.key === task.key);
+  const number = value => control.format ? control.format(value) : String(value);
+  return tx("مقدار فعلی ", "Current ") + control.label + " = " + number(settings[task.key]) +
+    tx("؛ هدف این تمرین ", ". Target for this exercise ") + number(task.target) + ". " + tx(task.rationaleFa, task.rationaleEn);
+}
+
 find("#practice-check").addEventListener("click", () => {
   const task = practiceChallenges[practiceIndex];
-  const onlyRequestedChange = practiceBaseline &&
-    caseSelect.value === practiceBaseline.scenario && conditionSelect.value === practiceBaseline.condition &&
-    bicarbonate === practiceBaseline.bicarbonate &&
-    Object.keys({ ...practiceBaseline.mechanics, ...mechanicsOverrides }).every(key => mechanicsOverrides[key] === practiceBaseline.mechanics[key]) &&
-    Object.keys(practiceBaseline.settings).every(key => key === task.key || settings[key] === practiceBaseline.settings[key]);
-  const correct = onlyRequestedChange && settings[task.key] === task.target;
+  const correction = practiceFeedback(task);
   const feedback = find("#practice-feedback");
   feedback.hidden = false;
-  feedback.dataset.correct = String(correct);
-  feedback.textContent = correct
-    ? tx("تنظیم خواسته شده ثبت شد. ", "Requested setting reached. ") + tx(task.rationaleFa, task.rationaleEn)
-    : tx("هنوز تنظیم هدف دیده نمی شود. کیس فرضی و همان یک متغیر را روی مانیتور بررسی کن.", "The target setting is not shown yet. Check the fictional case and the single requested control on the monitor.");
+  feedback.dataset.correct = String(!correction);
+  feedback.textContent = correction || tx("تنظیم خواسته شده ثبت شد. ", "Requested setting reached. ") + tx(task.rationaleFa, task.rationaleEn);
 });
 for (const [button, tab] of [
   ["#case-open-monitor", "#device-monitor-tab"],

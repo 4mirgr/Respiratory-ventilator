@@ -5,7 +5,7 @@ const CACHE_PREFIX = "ventilator-private-offline-v1-";
 const DB_NAME = "ventilator-private-offline-v1";
 const STORE = "lease";
 const FILES = [
-  "./", "./index.html", "./app.js", "./content.js", "./model.js", "./waveforms.js",
+  "./", "./index.html", "./app.js", "./content.js", "./resident-cases.js", "./model.js", "./waveforms.js",
   "./organ-motion.js", "./offline-access.js", "./styles.css", "./device.css",
   "./organ-motion.css", "./manifest.webmanifest", "./manifest.en.webmanifest",
   "./assets/Vazirmatn.woff2", "./assets/Vazirmatn-400.woff", "./assets/Vazirmatn-700.woff",

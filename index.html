@@ -12,8 +12,8 @@
   <link rel="manifest" href="./manifest.webmanifest?v=brand" data-en-href="./manifest.en.webmanifest?v=brand">
   <link rel="stylesheet" href="./styles.css?v=5-lung">
   <link rel="stylesheet" href="./organ-motion.css?v=4-airway">
-  <link rel="stylesheet" href="./device.css?v=11-offline">
-  <script type="module" src="./app.js?v=11-offline"></script>
+  <link rel="stylesheet" href="./device.css?v=13-resident-cases">
+  <script type="module" src="./app.js?v=13-resident-cases"></script>
 </head>
 <body class="simulator-active">
   <header class="site-header">
@@ -55,6 +55,7 @@
             <div class="monitor-actions">
               <span id="monitor-status" class="live-state"><i aria-hidden="true"></i><span data-en="Running">در حال اجرا</span></span>
               <button id="pause-monitor" class="icon-button" type="button" aria-pressed="false" aria-label="توقف نمایش موج‌ها و اندام‌ها" data-en-aria-label="Pause waveforms and organ movement" title="توقف نمایش" data-en-title="Pause display"><span class="playback-icon" aria-hidden="true"></span></button>
+              <button id="resident-submit-monitor" type="button" class="text-button" hidden data-en="Check answer">بررسی پاسخ</button>
               <button id="reset-monitor" type="button" class="text-button"><span aria-hidden="true">↺</span> <span data-en="Reset">بازنشانی</span></button>
             </div>
           </header>
@@ -302,6 +303,28 @@
         <section id="lesson-assessment" class="lesson-section" aria-labelledby="assessment-title" hidden>
           <div class="lesson-section-heading"><h2 id="assessment-title" data-en="Self-assessment and ventilator challenges">خودآزمایی و چالش تنظیم ونتیلاتور</h2><p data-en="All settings and patients below are fictional educational comparisons, not treatment instructions.">همه بیمارها و تنظیمات این بخش فرضی‌اند و برای مقایسه آموزشی ساخته شده‌اند، نه دستور درمان.</p></div>
           <div class="assessment-grid">
+            <section id="resident-rounds" class="assessment-card resident-rounds" aria-labelledby="resident-title">
+              <h3 id="resident-title" data-en="Resident ventilator rounds">راند ونتیلاتور برای رزیدنت‌ها</h3>
+              <label for="resident-case-select" data-en="Clinical scenario">سناریوی بالینی</label>
+              <select id="resident-case-select"></select>
+              <p id="resident-vignette"></p>
+              <p id="resident-task" class="resident-task"></p>
+              <details class="resident-reference">
+                <summary data-en="Measurements and guideline sources">روش اندازه‌گیری و منابع راهنما</summary>
+                <p data-en="For a pressure measurement, open Patient &amp; Settings, select Respiratory holds and choose the maneuver. Repeat the measurement after changing the settings.">برای اندازه‌گیری فشار به «بیمار و تنظیمات» برو، از فهرست پایین «مکث‌های تنفسی» را انتخاب کن و مکث خواسته‌شده را انجام بده. پس از تغییر تنظیمات، اندازه‌گیری را تکرار کن.</p>
+                <ul id="resident-sources"></ul>
+              </details>
+              <div class="practice-actions">
+                <button id="resident-open-monitor" type="button" class="secondary-button"></button>
+                <button id="resident-check" type="button" class="secondary-button" hidden data-en="Check current settings">بررسی تنظیم فعلی</button>
+                <button id="resident-restart" type="button" class="text-button" hidden data-en="Restart case">شروع دوبارهٔ سناریو</button>
+                <button id="resident-leave" type="button" class="text-button" hidden data-en="End session">پایان تمرین</button>
+              </div>
+              <div id="resident-feedback" hidden>
+                <h4 id="resident-result" tabindex="-1"></h4>
+                <ul id="resident-goals"></ul>
+              </div>
+            </section>
             <section class="assessment-card quiz" aria-labelledby="quiz-title"><span class="assessment-kicker" data-en="01 · Concepts">۰۱ · مفاهیم</span><h3 id="quiz-title" data-en="Check your understanding">مفهوم را بررسی کن</h3><p id="quiz-prompt"></p><div id="quiz-options"></div><p id="quiz-feedback" role="status" hidden></p></section>
             <section class="assessment-card" aria-labelledby="practice-title"><span class="assessment-kicker" data-en="02 · Simulator">۰۲ · شبیه‌ساز</span><h3 id="practice-title" data-en="Set the ventilator as your answer">پاسخ را روی ونتیلاتور تنظیم کن</h3><div id="practice-list" class="practice-list"></div><div id="practice-active" class="practice-active" hidden><p id="practice-prompt"></p><div class="practice-actions"><button id="practice-open-monitor" type="button" class="secondary-button" data-en="Open ventilator">رفتن به ونتیلاتور</button><button id="practice-check" type="button" class="secondary-button" data-en="Check my settings">بررسی تنظیم من</button></div><p id="practice-feedback" role="status" hidden></p></div></section>
           </div>

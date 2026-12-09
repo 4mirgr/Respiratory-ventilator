@@ -94,7 +94,7 @@ export const courseChapters = [
         bullets: [
           "افزایش فضای مرده (Dead Space) می تواند در برخی بیماری ها مانند آمبولی ریه (Pulmonary Embolism) سهم تهویه بی اثر را بیشتر کند.",
           "در مد کنترل حجمی (Volume Control, VC) شبیه ساز، حجم جاری (Tidal Volume, VT) و تعداد تنفس (Respiratory Rate, RR) را جداگانه تغییر بده و عدد تهویه دقیقه ای (Minute Ventilation, VE) و منحنی حجم بر حسب زمان (Volume-Time Waveform) را مقایسه کن.",
-          "تهویه آلوئولی (Alveolar Ventilation, VA) در این محاسبه یک تقریب آموزشی است. تفسیر دی اکسید کربن خون به وضعیت بالینی، تولید دی اکسید کربن و فضای مرده واقعی هم وابسته است.",
+          "در مثال کاغذی، حجم فضای مرده (Dead Space, VD) را ۱۵۰ میلی‌لیتر گرفتیم. مانیتور برای هر بیمار، نسبت فضای مرده به حجم جاری (VD/VT) را ثابت می‌گیرد. بنابراین با تهویهٔ دقیقه‌ای یکسان در همان بیمار، تهویهٔ آلوئولی محاسبه‌شده روی مانیتور هم یکسان است.",
         ],
       },
     ],
@@ -134,8 +134,8 @@ export const courseChapters = [
             ["مقاومت راه هوایی (Airway Resistance)", "Raw", "افت فشار لازم برای ایجاد جریان هوا در مسیر لوله و راه هوایی."],
             ["فشار پیک راه هوایی (Peak Airway Pressure)", "Ppeak", "بالاترین فشار دمی؛ اثر الاستیک و افت فشار در مسیر جریان را با هم نشان می دهد."],
             ["فشار پلاتو (Plateau Pressure)", "Pplat", "فشار نزدیک به حالت بدون جریان در مکث دمیِ مناسب و بیمار بدون تلاش فعال."],
-            ["فشار مثبت انتهای بازدم (Positive End Expiratory Pressure)", "PEEP", "فشار پایه در انتهای بازدم؛ در مثال ساده از فشار پلاتو کسر می شود."],
-            ["فشار رانش (Driving Pressure)", "ΔP", "در مثال ساده، فشار پلاتو منهای فشار مثبت انتهای بازدم: ΔP = Pplat − PEEP."],
+            ["فشار مثبت انتهای بازدم (Positive End Expiratory Pressure)", "PEEP", "در مکث بازدمیِ بیمار بدون تلاش، فشار کل انتهای بازدم (Total PEEP) شامل فشار تنظیمی و فشار ذاتی ناشی از حبس هواست."],
+            ["فشار رانش (Driving Pressure)", "ΔP", "در تنفس غیرفعال، فشار رانش برابر است با فشار پلاتو منهای فشار کل انتهای بازدم (ΔP = Pplat − total PEEP)."],
           ],
         },
       },
@@ -149,7 +149,7 @@ export const courseChapters = [
           ],
         },
         paragraphs: [
-          "مقایسه این دو فشار فقط با حجم جاری (Tidal Volume, VT)، جریان دمی (Inspiratory Flow)، فشار مثبت انتهای بازدم (Positive End Expiratory Pressure, PEEP)، زمان بندی و تلاش بیمارِ قابل مقایسه معنی دارد. فشار پلاتو (Plateau Pressure, Pplat) به مکث دمی و نبود جریان نیاز دارد.",
+          "مقایسه این دو فشار فقط با حجم جاری (Tidal Volume, VT)، جریان دمی (Inspiratory Flow)، فشار کل انتهای بازدم (Total Positive End-Expiratory Pressure)، زمان‌بندی و تلاش بیمارِ قابل مقایسه معنی دارد. حبس هوا می‌تواند فشار پلاتو را حتی با کامپلاینس ثابت بالا ببرد. فشار پلاتو (Plateau Pressure, Pplat) به مکث دمی و نبود جریان نیاز دارد.",
           "افیوژن پلور (Pleural Effusion) می تواند کامپلاینس کل دستگاه تنفسی (Respiratory System Compliance) را کاهش دهد، اما محل تغییر الزاماً خود بافت ریه نیست. تغییر ظرفیت کل ریه (Total Lung Capacity, TLC) و تغییر کامپلاینس نیز یک مفهوم واحد نیستند.",
         ],
       },
@@ -168,10 +168,10 @@ export const courseChapters = [
     summary: [
       "کاهش کامپلاینس دستگاه تنفسی (Respiratory System Compliance) اختلاف فشار لازم برای حجم یکسان را بیشتر می کند.",
       "افزایش مقاومت راه هوایی (Airway Resistance) در جریان یکسان معمولاً فاصله فشار پیک (Peak Airway Pressure, Ppeak) و فشار پلاتو (Plateau Pressure, Pplat) را بیشتر می کند.",
-      "بالا رفتن همزمان فشار پیک و پلاتو با فاصله تقریباً ثابت، سرنخی به نفع کاهش کامپلاینس است؛ شرایط اندازه گیری باید قابل مقایسه باشند.",
+      "اگر حجم جاری، جریان و فشار کل انتهای بازدم یکسان باشند، افزایش همزمان فشار پیک و پلاتو با فاصلهٔ ثابت به نفع کاهش کامپلاینس است.",
     ],
     checkpoint: {
-      prompt: "در مد کنترل حجمی (Volume Control, VC)، با حجم و جریان یکسان، اگر فشار پیک و فشار پلاتو هر دو بالا بروند ولی فاصله آن ها تقریباً ثابت بماند، به کدام تغییر بیشتر فکر می کنی؟",
+      prompt: "در مد کنترل حجمی (Volume Control, VC)، با حجم جاری، جریان دمی و فشار کل انتهای بازدم (Total PEEP) یکسان در بیمار غیرفعال، اگر فشار پیک و فشار پلاتو هر دو بالا بروند ولی فاصله آن ها تقریباً ثابت بماند، به کدام تغییر بیشتر فکر می کنی؟",
       answer: "کاهش کامپلاینس دستگاه تنفسی (Respiratory System Compliance). برای یک حجم یکسان، اختلاف فشار الاستیک بیشتری لازم شده است؛ عوامل درون ریه و دیواره قفسه سینه یا پلور هر دو می توانند مطرح باشند.",
     },
     glossary: [
@@ -546,8 +546,8 @@ export const scenarios = [
     cardiacOutput: 4.8, hco3: 30, co2Production: 205,
     defaults: { mode: "VC", rr: 16, vt: 435, peep: 5, fio2: 35, ie: 3 },
     source: {
-      label: "GOLD · خلاصهٔ گزارش ۲۰۲۳",
-      url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10111975/",
+      label: "GOLD · گزارش راهبردی بیماری انسدادی مزمن ریه ۲۰۲۷",
+      url: "https://goldcopd.org/2027-gold-report-and-pocket-guide/",
     },
   },
   {
@@ -689,7 +689,7 @@ const englishSourceLabels = new Map([
   ["https://onlinelibrary.wiley.com/doi/full/10.1002/mus.27832", "Muscle & Nerve · Myasthenic Crisis Review"],
   ["https://www.merckmanuals.com/professional/multimedia/clinical-calculator/winters-formula-for-expected-pco2", "Merck Manual · Winter's Formula"],
   ["https://accessmedicine.mhmedical.com/content.aspx?bookid=3541&sectionid=293067890", "Harrison's 22nd ed. · Acidosis and Alkalosis, Ch. 58"],
-  ["https://pmc.ncbi.nlm.nih.gov/articles/PMC10111975/", "GOLD · 2023 Report Summary"],
+  ["https://goldcopd.org/2027-gold-report-and-pocket-guide/", "GOLD · 2027 Report and Pocket Guide"],
   ["https://pmc.ncbi.nlm.nih.gov/articles/PMC10870893/", "ATS · Official ARDS Guideline"],
   ["https://www.cdc.gov/tb/hcp/clinical-overview/index.html", "CDC · Clinical Overview of Tuberculosis"],
   ["https://pmc.ncbi.nlm.nih.gov/articles/PMC3651925/", "Tuberculosis and Respiratory Diseases · DAH Review"],
@@ -761,7 +761,7 @@ const courseChaptersEn=[
   {heading:"Clinical link and monitor exercise",bullets:[
    "In some conditions, including pulmonary embolism, increased dead space can increase ineffective ventilation.",
    "In volume control (VC), change tidal volume (VT) and respiratory rate (RR) separately. Compare minute ventilation (VE) and the volume–time waveform.",
-   "This calculation approximates alveolar ventilation (VA). Blood carbon dioxide also depends on actual dead space, carbon dioxide production and clinical context.",
+   "The worked example holds dead-space volume at 150 mL per breath. The monitor holds the ratio of dead space to tidal volume (VD/VT) constant within a case. At the same minute ventilation in that case, the monitor therefore gives the same alveolar ventilation.",
   ]},
  ],workedExample:{prompt:"Tidal volume (VT) is 500 mL, respiratory rate (RR) is 20 breaths/min and assumed dead space (VD) is 150 mL/breath.",steps:["Minute ventilation (VE) = 500 × 20 = 10 L/min.","Alveolar ventilation (VA) = (500 − 150) × 20 = 7 L/min."]},
  summary:["Minute ventilation (VE) counts all air moved each minute.","This simplified alveolar ventilation (VA) calculation subtracts dead space (VD) from each breath.","Two patterns with equal minute ventilation can have different alveolar ventilation."],
@@ -773,14 +773,14 @@ const courseChaptersEn=[
    ["Airway resistance","Raw","Pressure drop associated with flow through the tube and airways."],
    ["Peak airway pressure","Ppeak","Highest inspiratory pressure, combining elastic and flow-dependent contributions."],
    ["Plateau pressure","Pplat","Near-zero-flow pressure measured during a suitable inspiratory hold without active patient effort."],
-   ["Positive end-expiratory pressure","PEEP","Baseline end-expiratory pressure, subtracted from plateau pressure in this simple example."],
-   ["Driving pressure","ΔP","In this simple example, plateau pressure minus PEEP: ΔP = Pplat − PEEP."],
+   ["Positive end-expiratory pressure","PEEP","Total PEEP measured during a passive expiratory hold includes set PEEP and intrinsic PEEP from air trapping."],
+   ["Driving pressure","ΔP","In a passive breath, subtract total end-expiratory pressure from plateau pressure (ΔP = Pplat − total PEEP)."],
   ]}},
   {heading:"Two pressure patterns",table:{headers:["Comparable pattern","Clue","Possible examples"],rows:[
    ["Peak airway pressure (Ppeak) rises while plateau pressure (Pplat) stays near baseline.","A larger flow-related pressure drop suggests increased airway resistance (Raw).","Endotracheal tube secretions, tube kinking or bronchoconstriction."],
    ["Peak and plateau pressures both rise while their gap remains roughly unchanged.","A larger elastic pressure difference suggests lower respiratory system compliance (Crs).","Acute respiratory distress syndrome (ARDS), pulmonary fibrosis, or chest-wall and pleural factors such as pleural effusion."],
   ]},paragraphs:[
-   "Compare these pressures only at comparable tidal volume (VT), inspiratory flow, PEEP, breath timing and patient effort. Plateau pressure (Pplat) requires an inspiratory hold with zero flow.",
+   "Compare at similar tidal volume (VT), inspiratory flow, total PEEP, timing and effort. Air trapping can raise plateau pressure even with unchanged compliance. Plateau pressure (Pplat) requires an inspiratory hold with zero flow.",
    "Pleural effusion can reduce total respiratory system compliance without changing the lung tissue itself. Total lung capacity (TLC) and compliance describe different properties.",
   ]},
   {heading:"Simulator exercise",bullets:[
@@ -788,8 +788,8 @@ const courseChaptersEn=[
    "Reopen the airway and compare a low-compliance scenario, such as ARDS, with the baseline case.",
   ]},
  ],workedExample:{prompt:"Tidal volume (VT) is 400 mL. Respiratory system compliance (Crs) changes from 40 to 20 mL/cmH₂O.",steps:["First elastic pressure difference: 400 ÷ 40 = 10 cmH₂O.","Second elastic pressure difference: 400 ÷ 20 = 20 cmH₂O.","This volume/compliance approximation excludes resistive pressure, patient effort and baseline pressure."]},
- summary:["Lower respiratory system compliance (Crs) increases the pressure difference needed for the same volume.","At the same flow, higher airway resistance (Raw) usually widens the peak-to-plateau pressure gap.","If peak and plateau rise together while their gap stays stable, lower compliance is a clue; verify comparable measurement conditions."],
- checkpoint:{prompt:"During volume control (VC), at equal tidal volume and flow, peak airway pressure (Ppeak) and plateau pressure (Pplat) both rise while their gap stays about the same. Which change is more likely?",answer:"Lower respiratory system compliance (Crs). The same volume requires a greater elastic pressure difference; lung, chest-wall and pleural causes are possible."},
+ summary:["Lower respiratory system compliance (Crs) increases the pressure difference needed for the same volume.","At the same flow, higher airway resistance (Raw) usually widens the peak-to-plateau pressure gap.","At the same tidal volume, inspiratory flow and total PEEP, peak and plateau pressures rising together with a stable gap suggest lower compliance."],
+ checkpoint:{prompt:"During passive volume control (VC), at equal tidal volume, inspiratory flow and total PEEP, peak airway pressure (Ppeak) and plateau pressure (Pplat) both rise while their gap stays about the same. Which change is more likely?",answer:"Lower respiratory system compliance (Crs). The same volume requires a greater elastic pressure difference; lung, chest-wall and pleural causes are possible."},
  glossary:[{term:"Crs — Respiratory system compliance",definition:"Volume change per pressure change."},{term:"Raw — Airway resistance",definition:"Flow-related pressure drop through the airways."},{term:"Ppeak — Peak airway pressure",definition:"Highest airway pressure during inspiration."},{term:"Pplat — Plateau pressure",definition:"Pressure estimated during a zero-flow inspiratory hold under suitable conditions."},{term:"PEEP — Positive end-expiratory pressure",definition:"Baseline pressure at end expiration."}],sources:courseChapters[1].sources.map(sourceEn)},
 ];
 courseChaptersEn.push({
